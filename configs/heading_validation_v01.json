@@ -1,0 +1,75 @@
+{
+  "schema": "mstd-heading-validation-protocol-v1",
+  "status": "proposed_engineering_targets",
+  "horizontal_centers_deg": [
+    -20,
+    -15,
+    -10,
+    -5,
+    0,
+    5,
+    10,
+    15,
+    20
+  ],
+  "angle_definition": "atan2(camera_translation_vx, camera_translation_vz), x-right/y-down/z-forward",
+  "direction_bin_edges_deg": [
+    -20,
+    -17.5,
+    -12.5,
+    -7.5,
+    -2.5,
+    2.5,
+    7.5,
+    12.5,
+    17.5,
+    20
+  ],
+  "minimum_warmup_s": 2,
+  "formal_evaluation_s": 6,
+  "diagnostic_evaluation_s": 2,
+  "minimum_long_clips_per_direction": 6,
+  "minimum_development_clips": 2,
+  "minimum_heldout_clips": 4,
+  "minimum_heldout_sequences": 3,
+  "neural_seeds": [
+    43,
+    44,
+    45
+  ],
+  "minimum_valid_fraction": 0.9,
+  "minimum_valid_and_error_le_5deg_fraction": 0.85,
+  "zero_bin": {
+    "accepted_mae_max_deg": 1,
+    "accepted_p95_max_deg": 2.5,
+    "all_frame_candidate_mae_max_deg": 1
+  },
+  "nonzero_bins": {
+    "accepted_mae_max_deg": 2,
+    "accepted_p95_max_deg": 5,
+    "all_frame_candidate_mae_max_deg": 2.5,
+    "minimum_sign_accuracy": 0.95,
+    "maximum_candidate_mae_ratio_to_zero": 0.8
+  },
+  "static_or_low_displacement_rotation_false_positive_fraction_max": 0.01,
+  "recovery_target_s": 1,
+  "recovery_error_deg": 3,
+  "recovery_sustained_s": 0.3,
+  "kitti_development_sequences": [
+    "00",
+    "01",
+    "02",
+    "04",
+    "08"
+  ],
+  "kitti_heldout_sequences": [
+    "03",
+    "05",
+    "06",
+    "07",
+    "09",
+    "10"
+  ],
+  "scope": "low-rotation forward horizontal camera translation; separate static/rotation/out-of-range tags",
+  "selection_uses_model_predictions": false
+}

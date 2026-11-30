@@ -1,0 +1,31 @@
+{
+  "files": [
+    {
+      "path": "tools/run_steady_translation_scope.py",
+      "sha256": "664ac6f1933b45c4d715daf6e3b2bed5c870e2370903c1223ee174c5dd084f6b"
+    },
+    {
+      "path": "tools/analyze_steady_translation_scope.py",
+      "sha256": "7837011783a627fc7d5b869369a91af2e29608774fed19130c8492119a6972d4"
+    },
+    {
+      "path": "tools/probe_steady_gate.py",
+      "sha256": "a8222c7da1410a311e6c423701015a4813c44118c74a8acbce33b2b9a7989d76"
+    },
+    {
+      "path": "tests/test_steady_translation_scope.py",
+      "sha256": "58516d8c1105400261c2e2b71beebe49f352b9be80a876399347c4736e3f25dd"
+    },
+    {
+      "path": "configs/steady_translation_scope_v01.json",
+      "sha256": "01584a7671620f489d9f67d566e29f0d380ed4ddb7fd85c53387af392fc6ef80"
+    },
+    {
+      "path": "docs/STEADY_TRANSLATION_SCOPE_V01.md",
+      "sha256": "3eaa04a4a2d844adcd6f17a4c2f005501661999f807c228316fb5cdb94de625a"
+    }
+  ],
+  "input_bundle": "input/stimuli/selfmotion/reliability_coverage_test__80x80__f000040__dt50ms__v01__t20261119_185102_272",
+  "new_stimuli": false,
+  "rerun_current_inputs_required": false
+}

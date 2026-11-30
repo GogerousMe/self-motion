@@ -1,0 +1,23 @@
+{
+  "schema": "image-relative-yaw-offline-v2",
+  "window_frames": 4,
+  "frame_ms": 104,
+  "max_corners": 1200,
+  "quality_level": 0.01,
+  "min_distance_px": 5,
+  "forward_backward_px": 0.5,
+  "min_tracks": 60,
+  "rotation_residual_px": 0.75,
+  "rotation_inlier_fraction": 0.85,
+  "essential_ransac_px": 0.75,
+  "essential_min_positive_fraction": 0.5,
+  "static_median_flow_px": 0.1,
+  "static_p90_flow_px": 0.25,
+  "min_grid_cells": 6,
+  "seed": 32001,
+  "grid_columns": 4,
+  "grid_rows": 3,
+  "essential_consensus_radius_deg": 0.08,
+  "essential_min_consensus": 3,
+  "notes": "v02 adds per-cell feature quotas and full+four spatial leave-one-column essential fits. Same4-frame causal window and v01 acceptance. Freeze before six-case regression. No GT/depth/pose/labels inference. Consensus sensitivity is not calibrated uncertainty."
+}

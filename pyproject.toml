@@ -13,6 +13,7 @@ dependencies = ["numpy>=1.24"]
 v1 = ["numpy>=1.24"]
 v1-gpu = ["numpy>=1.24", "torch>=2.2"]
 plots = ["matplotlib>=3.7"]
+readout = ["opencv-python-headless>=4.5"]
 images = ["Pillow>=9.1"]
 
 [project.scripts]

@@ -1,0 +1,103 @@
+{
+  "schema": "local-direction-reliability-v1",
+  "feature_names": [
+    "head_norm",
+    "mt_strength",
+    "motion_gate_score",
+    "log_v1_total",
+    "channel_entropy",
+    "neighbor_coherence",
+    "center_neighbor_agreement",
+    "cross_scale_coherence",
+    "scale_energy_entropy",
+    "local_contrast",
+    "local_gradient",
+    "local_brightness"
+  ],
+  "classifier": {
+    "coefficient": [
+      0.34107502542695284,
+      -0.7912996762692169,
+      -0.2965904384716927,
+      0.4626890105229211,
+      22.576634486912003,
+      4.146241563078022,
+      0.05049529971197919,
+      1.3534059205132372,
+      -5.6557601815543865,
+      -1.1043717234406174,
+      -10.139893961991431,
+      -2.1469991087005913
+    ],
+    "bias": -18.710623623425544,
+    "regularization": 0.0001,
+    "normalization_mean": [
+      0.5953226171856528,
+      0.3953128524118841,
+      0.8850793191122706,
+      6.993085026523735,
+      0.8256344199529855,
+      0.9680897552828457,
+      0.9821579540379476,
+      0.9998869757141935,
+      0.9992114340537105,
+      0.11843647651358012,
+      0.09980184546721926,
+      0.3705333712180905
+    ],
+    "normalization_scale": [
+      0.6305143216775536,
+      0.16474012693084242,
+      0.2931431844205118,
+      0.940012493886887,
+      0.0711945833067186,
+      0.09283499298009573,
+      0.1268026644251204,
+      0.001900882119497228,
+      0.0031735215622928923,
+      0.05583267466885235,
+      0.0451565291183814,
+      0.1660161044084961
+    ],
+    "converged": true,
+    "iterations": 5,
+    "objective_history": [
+      0.6931471805599103,
+      0.461091435790294,
+      0.44866628690443583,
+      0.4481599697643844,
+      0.4481567524831257,
+      0.448156751654384
+    ]
+  },
+  "target": "P(local frozen direction error<=22.5deg), moving truth only",
+  "train_run": "experiments/validation/20261119_183756_459__reliability_collect_train__py_rate_cpu__r01",
+  "calibration_run": "experiments/validation/20261119_184208_942__reliability_collect_calibration__py_rate_cpu__r01",
+  "selection_rule": "minimum case-balanced calibration Brier; tie log loss; no heading truth in feature vector",
+  "candidates": [
+    {
+      "calibration_brier": 0.13778345386644203,
+      "calibration_log_loss": 0.43771934828169584,
+      "ridge": 0.0001
+    },
+    {
+      "calibration_brier": 0.13796825848079305,
+      "calibration_log_loss": 0.4374171373259232,
+      "ridge": 0.01
+    },
+    {
+      "calibration_brier": 0.146267065120051,
+      "calibration_log_loss": 0.4605693803458238,
+      "ridge": 0.1
+    }
+  ],
+  "frozen_gate_sha256": "98b18322b188680a8da1c2d7a9cba7469098d9b0964324bdec123bafc266e71f",
+  "training_seeds": [
+    12001,
+    12002
+  ],
+  "calibration_seeds": [
+    14001,
+    14002
+  ]
+}

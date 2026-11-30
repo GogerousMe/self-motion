@@ -1,0 +1,11 @@
+{
+  "schema": "time-aware-rotation-interface-v1",
+  "frame_ms": 104,
+  "observation_window_frames": 4,
+  "history_endpoints": 5,
+  "minimum_observations": 3,
+  "maximum_extrapolation_frames": 1,
+  "rate_residual_floor_deg_s": 0.1,
+  "robust_iterations": 5,
+  "notes": "Fit rate versus effective window midpoint; evaluate at MT target center. Uses only estimated observations ending no later than outputp-1. Symmetric image displacement and instantaneous rotation share target time. No GT fitting or threshold changes; uncertainty proxy uncalibrated."
+}

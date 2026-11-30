@@ -1,0 +1,172 @@
+{
+  "schema": "mstd-airsim-rotation-holdout-v1",
+  "id": "airsimnh_road090_yaw_holdout_v01",
+  "reference_config": "configs/airsim/airsimnh_road090_yaw1_v01.json",
+  "reference_config_sha256": "92fcb4da0df27432e882baab4e96e1df20091e21f421a5c154dfff95c8d0e7dc",
+  "reversal_knots_frames": [
+    0,
+    20,
+    30,
+    50,
+    60,
+    80,
+    90,
+    99
+  ],
+  "reversal_rates_deg_s": [
+    0,
+    0,
+    2,
+    2,
+    -2,
+    -2,
+    0,
+    0
+  ],
+  "cases": [
+    {
+      "name": "static_h000",
+      "phase": "static",
+      "speed_mode": "zero",
+      "initial_heading_deg": 0,
+      "profile": "constant",
+      "yaw_rate_deg_s": 0
+    },
+    {
+      "name": "translation_hm007",
+      "phase": "translation",
+      "speed_mode": "road",
+      "initial_heading_deg": -7,
+      "profile": "constant",
+      "yaw_rate_deg_s": 0
+    },
+    {
+      "name": "translation_hp007",
+      "phase": "translation",
+      "speed_mode": "road",
+      "initial_heading_deg": 7,
+      "profile": "constant",
+      "yaw_rate_deg_s": 0
+    },
+    {
+      "name": "rotation_reversal_left",
+      "phase": "rotation",
+      "speed_mode": "zero",
+      "initial_heading_deg": 0,
+      "profile": "reversal",
+      "sign": -1
+    },
+    {
+      "name": "rotation_reversal_right",
+      "phase": "rotation",
+      "speed_mode": "zero",
+      "initial_heading_deg": 0,
+      "profile": "reversal",
+      "sign": 1
+    },
+    {
+      "name": "mixed_hm007_yp050",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": -7,
+      "profile": "constant",
+      "yaw_rate_deg_s": 0.5
+    },
+    {
+      "name": "mixed_hp007_ym050",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": 7,
+      "profile": "constant",
+      "yaw_rate_deg_s": -0.5
+    },
+    {
+      "name": "mixed_reversal_left",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": 0,
+      "profile": "reversal",
+      "sign": -1
+    },
+    {
+      "name": "mixed_reversal_right",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": 0,
+      "profile": "reversal",
+      "sign": 1
+    }
+  ],
+  "notes": "New motion-condition holdout on same reviewed road, not unseen-map validation. Fixed world straight path, camera yaw only. Freeze observerv03/compensationv02/neural baseline before capture. Do not tune parameters on holdout results. Angles within previously sampled +/-15deg views.",
+  "frozen_contract": {
+    "neural_files": {
+      "configs/model_constraint_residual_reliable_v01.json": "8546a152fd46a00aeee3e164b0ea31b4d4fe81ba5a585fdd22d2c16bb24ebbd8",
+      "configs/readouts/constraint_residual_v01.json": "356b05c12be3c428ec545ffc18a83239d39182ef33fbc7a44e90a312a27c0fe7",
+      "configs/readouts/motion_gate_v01.json": "98b18322b188680a8da1c2d7a9cba7469098d9b0964324bdec123bafc266e71f",
+      "configs/readouts/legacy_reliability_v01.json": "2bbfee9db4b7e855ef21cbf626d5a933f9d0240c8af3e33d655819b730d40958"
+    },
+    "neural_source_sha256": {
+      "src/mstd/__init__.py": "4e5cfdd1859b5cd616e94c29b6c62e588bcc21114f66fce1c4ac86b5ab4e2fb1",
+      "src/mstd/__main__.py": "6d8b7d7846a845059d7a3107143f11131f63c5511d669b44085b15ec5e3d2279",
+      "src/mstd/calibration.py": "b2dbaff9d24956de43ef528872468db9e6467e67738f0a644b923dbfa3818431",
+      "src/mstd/carlsim.py": "c535fbf88ef42b1a032e56b25641ce49d33e0eebcb917ae76e44eace383dff51",
+      "src/mstd/cli.py": "f2c590846970049ad6c1af883273c04c905f9208d5e71dccd2d1b017ab21fa8e",
+      "src/mstd/constraint_direction_readout.py": "5cb97b525b55c7995a4325f9b65cc9194795f500a53b1a5915138212c25ef918",
+      "src/mstd/corrected_reliability.py": "947977ee76f0ed2fdb35b19219055192d691368dda29cef5ada8453cc2490e68",
+      "src/mstd/data.py": "3d4d9310f4ba28b088c1508d873d04f8dd8f86694d96c65b8a2b2e9a7fcd6d73",
+      "src/mstd/direction_field_audit.py": "18c14e7d5b284928901ebc7f7c148acfa1bf9c5dfa3ff761c488347769a19e42",
+      "src/mstd/direction_reliability.py": "4d17700a6d554f7fc233dc3ecf0bfcc7f14b0ed14492af0637d88ac6987562f3",
+      "src/mstd/egomotion_truth.py": "18ff1ec97b5c2fc419e726af76518a7abd35b9a059f7588919db936642fe9aa3",
+      "src/mstd/execution.py": "6216f963f802a6a4abf0ede9643108cd7ecd3180ea8f799e02e48b544544e667",
+      "src/mstd/heading_feedback.py": "f6b76a3acc3774e9a6ad3a19a02d009fab313f334165478a00303b65cd041bb4",
+      "src/mstd/heading_weighting.py": "0ff09e8ac2aaa0999f57b6a8c9dddc28222a4b27e97cf69d636f582800c2e5bb",
+      "src/mstd/image_sequence.py": "a9d5875265cfdacf35850807457074132caff8787c21c96f3cbf71a2b828ae1e",
+      "src/mstd/io.py": "a8885876aeda981628ed11418b151cba129bdc1442476c41529885fac5b7e805",
+      "src/mstd/learned_mt.py": "1660477db313f62d5c81c9f682b37896c27a9aaf053af3443a504a3a708e1a97",
+      "src/mstd/learned_readout.py": "29e68ec5350948a6f95e7e584bbf2e0bbf7756687875c9437818eb8622fef13e",
+      "src/mstd/local_structure_readout.py": "281c343cbc1d0b09ef5f8d006db9f095c7c768b79dc560b8e6b4b425c08509de",
+      "src/mstd/localization.py": "390e4da9eefcbb6fc42de284ec947bde5c1c569829d06c3e46aad3a70082c72f",
+      "src/mstd/mirror_controls.py": "2169a62f5535b3bce537d503dd7c14cfcc0346ae08e1e1b0682c3574d8a60f98",
+      "src/mstd/model.py": "124222bc713593aae71fd29cc4dd2685dd961fe4ac7dd0de5d8a341a9b39c77b",
+      "src/mstd/monitors.py": "da28a146f86e34b3e9c7f259e02f5ff46cd27e69c43519af54a3c4c8f28e439c",
+      "src/mstd/motion_rescue.py": "3de4fa91feca67c24d996fa09e58a8950618942123170b551ad6446001a55adb",
+      "src/mstd/motion_validity.py": "bd076bfd76e50cd250e49d7b3e9cb8cf5ce4e5bfbf73182919618595a67abe58",
+      "src/mstd/mstd.py": "31ae5bda4c5e2fcfb4797c5d0f5520e203c8c42b92586266413f420fcaab094c",
+      "src/mstd/mstd_weighting.py": "014964009b04232623e5e9dfb6b9567f2bbeace5f5a622562cdb889a050c5393",
+      "src/mstd/mt.py": "c5b3fdd9ea248a4e6e6edb89233381b996b569d8b07117406a5be71527ae8b95",
+      "src/mstd/mt_circuit.py": "b721c338105929cff34b267fde2dd8d835f3576e4104da6c57775f98c635eebd",
+      "src/mstd/mt_wta.py": "8a9b1e810ada601a99592a6bc49095ad42275537987afdb4c3f9e5237ccf3447",
+      "src/mstd/multiscale_direction_candidate.py": "bdbba4b7eb7cc89ee28970a6f9c7a75bed932b22e764f6fb5b13266360c9c570",
+      "src/mstd/neural.py": "6eb23b16f8205adc67dcb492fb0a5c28d4fca58310df909d04eefca4cf06ec9d",
+      "src/mstd/project_paths.py": "df0e3e88fddf495b23d1076468247add754e8a3e6ab6cdc48d6ccc820bb7bc44",
+      "src/mstd/projection.py": "9a7d81b467415be0f5bd21f87524d411bfcb3b745bdbec8c56c51e9df408fdef",
+      "src/mstd/readout.py": "700158c7a6847d771ee01d1f94fc2e638e1da7d25d01243511885cfc391430c9",
+      "src/mstd/readout_calibration.py": "b78d4ab38b537f9466ff30044673a12683612aef631f1fc58d08e669398e20ff",
+      "src/mstd/readout_pooling.py": "6b528802b4d67605fba54e96489eee5d5905697faa1fc1af5abb669d3b1f979e",
+      "src/mstd/reliability_replay.py": "3c0efd06461d4b7ba386f8bde3e6688a912a00e93e9e4dbe603d29b876e5aebd",
+      "src/mstd/reliability_scenes.py": "dae04d3fafc62bd0b689a41f604e77e9bc585e948d258d54babf81157915149b",
+      "src/mstd/selfmotion.py": "b46131dc0acd00e135bd81507e3e80bfc22fc86ce6a1a341cbfc9ee379be5dcf",
+      "src/mstd/simulation.py": "4c2662b242b9a37258425adf0aad3d78ea46784de284c36432e46af8f159dbf3",
+      "src/mstd/spatial_direction_readout.py": "e00eec1583a6ff813bbe3929a22a5c21fac81b7097cb87d8a722b162062bdcbe",
+      "src/mstd/spatial_relation_readout.py": "7508d1f16a866a2bfc0199dc8450efdc05cf0d37c5b6781fb8bab96dab6e93eb",
+      "src/mstd/spiking.py": "7f0825ee5c86b44fb776e8a30e93c8fce16de10e8c5bca2a9f08ec150bd38228",
+      "src/mstd/spiking_mt.py": "a2776a038a08b1949106539d77825a22946e77fb233f850b987292cf775d3291",
+      "src/mstd/synthetic.py": "c6f96e4eeaf27c35f5beaf23d12756f7e9c140e8bec7d99760b9d48332802fda",
+      "src/mstd/temporal.py": "2eca972cbb6f43aec6ca9258760e00aff9a84dd8b1cb7c512a875b751547a407",
+      "src/mstd/tensor_pipeline.py": "a37191a31276e97b0a779af94bc1eb4bc84ca71e4b2e8d9b0901d75b4fb96f79",
+      "src/mstd/v1.py": "2f846fa70d89bd961bbbaa5661ce7297df576f96c8c4ed9fa8d131d9aed05de1",
+      "src/mstd/v1_cli.py": "f68865b56d1324ee15f92aaea2c9cb97421f6f614d3f82a55f1569d3e1dc1f67",
+      "src/mstd/v1_recording.py": "87ceb097b0eaa04bca1d9831caa59e13c271f749421d845e0447cf5fc7941d8c",
+      "src/mstd/v1_tensor_probe.py": "e05dd0e8c378b3e29229854906a2ef53f4cd5bc8f4007477c685e2e79a5cef60",
+      "src/mstd/v1_workflow.py": "da747b59d1cd1b1a55b2cc4527dfaa70f9df32b94742a1b55bcabd1263ed9c5b",
+      "src/mstd/validity.py": "4f3012b6feeb1fb23e46f7678f7f13e5238c5bdf89ed9bb22fba0746609556bc"
+    },
+    "observer_adapter_sha256": {
+      "configs/prototypes/image_relative_yaw_v03.json": "63d5fda8efa24b6c6b6bdc53922ae4d054fd4ce6ade718c497ac8c0fd1440e58",
+      "tools/prototypes/image_relative_yaw_v03.py": "5b2ac4d0e97f1a431b6a64657c46a158c7a6c659335af8b8c894b619e981fd2e",
+      "configs/prototypes/rotation_constrained_mt_v02.json": "d89937b8cec728ff5a994bd412be68123a72f49e8c4e123c3c88aaaa0b3a4c4d",
+      "tools/prototypes/rotation_constrained_mt_v02.py": "4e028e5fbe1c1c02b6ecae0d6dbed00c72fe10483409cb8eb7e3186edac638a7"
+    },
+    "normal_entry_integrated": false
+  }
+}

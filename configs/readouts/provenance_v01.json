@@ -1,0 +1,10 @@
+{
+  "schema": "frozen-readout-bundle-v1",
+  "fit": "20261123_231612__constraint_residual_fit__py_rate_cpu__r01",
+  "parent_heading_run": "20261123_235252__residual_heading_80x80_f000040__py_rate_cpu__r01",
+  "weights_unchanged": true,
+  "files": {
+    "constraint_residual_v01.json": "356b05c12be3c428ec545ffc18a83239d39182ef33fbc7a44e90a312a27c0fe7",
+    "motion_gate_v01.json": "98b18322b188680a8da1c2d7a9cba7469098d9b0964324bdec123bafc266e71f"
+  }
+}

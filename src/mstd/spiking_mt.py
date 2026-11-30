@@ -5,12 +5,17 @@ import numpy as np
 from .neural import (SpikeConfig,DelayLine,PoissonEncoder,ExpConductance,
                      IzhikevichPopulation,nonnegative,finite)
 from .mt_circuit import SpatialConfig, SpatialExcitation, CompetitionConfig, DirectionCompetition
+from .readout_pooling import SpatialReadoutPool
 
 
 class PythonSpikingMT:
-    def __init__(self,op,projection,width,height,config=None,population_order=('exc','inh'),spatial_config=None,competition_config=None):
+    def __init__(self,op,projection,width,height,config=None,population_order=('exc','inh'),spatial_config=None,competition_config=None,readout_radius=0):
         self.op,self.projection=op,projection
         self.config=config or SpikeConfig()
+        if type(readout_radius) is not int or readout_radius < 0:
+            raise ValueError('nonnegative integer MT readout radius required')
+        self.readout_radius = readout_radius
+        self.readout_pool = SpatialReadoutPool(op, width, height, readout_radius) if readout_radius else None
         self.competition_config = competition_config or CompetitionConfig()
         required = {'exc', 'inh'}
         if self.competition_config.enabled:
@@ -117,11 +122,17 @@ class PythonSpikingMT:
         op=self.op
         total=self.trace.sum(dim=0) if op.torch else self.trace.sum(axis=0)
         activity=self.trace/(1+total)
+        unpooled_activity = activity
+        if self.readout_pool is not None:
+            activity = self.readout_pool(activity)
         einsum=op.torch.einsum if op.torch else np.einsum
         vectors=einsum('dyx,dc->cyx',activity,self.units)
         norm=(vectors*vectors).sum(dim=0).sqrt() if op.torch else np.sqrt((vectors*vectors).sum(axis=0))
         evidence=norm.mean()
-        return dict(activity=activity,vectors=vectors,evidence=float(evidence) if host_evidence else evidence,pooled_rates=self.trace)
+        result = dict(activity=activity,vectors=vectors,evidence=float(evidence) if host_evidence else evidence,pooled_rates=self.trace)
+        if self.readout_pool is not None:
+            result['unpooled_activity'] = unpooled_activity
+        return result
 
     def diagnostics(self):
         # Copy so external monitors/controllers cannot mutate persistent state.

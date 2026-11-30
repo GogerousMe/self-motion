@@ -1,0 +1,19 @@
+{
+  "local_root": "D:\\A_Gorger\\program\\MSTD\\code",
+  "server_root": "/data/workspace/WYQ/mstd/code",
+  "required": [
+    "src",
+    "tools",
+    "configs/learned/kitti_residual_v01",
+    "docs/KITTI_RESIDUAL_SERVER_V01.md",
+    "input/stimuli/natural/kitti/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01"
+  ],
+  "optional_stimuli": {
+    "kitti04_160": "input\\stimuli\\natural\\kitti\\kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01",
+    "kitti01_160": "input\\stimuli\\natural\\kitti\\kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01",
+    "kitti08_160": "input\\stimuli\\natural\\kitti\\kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01",
+    "kitti00_320": "input\\stimuli\\natural\\kitti\\kitti00_f001453_f001530__320x96__f000078__dt104ms__gray_resize__v01"
+  },
+  "copy_mode": "source directories and original stimulus bundle, preserve relative paths; no zip required",
+  "old_experiments_required": false
+}

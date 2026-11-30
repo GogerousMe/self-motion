@@ -34,6 +34,14 @@ def append_registry(path, row):
         csv.DictWriter(stream, fieldnames=fields).writerow(row)
 
 
+def scaled_intrinsics(projection, source_size, target_size):
+    """Preserve the existing pixel-center resize convention at every resolution."""
+    sx, sy = target_size[0] / source_size[0], target_size[1] / source_size[1]
+    return dict(fx_px=float(projection[0, 0] * sx), fy_px=float(projection[1, 1] * sy),
+                cx_px=float((projection[0, 2] + .5) * sx - .5),
+                cy_px=float((projection[1, 2] + .5) * sy - .5))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=Path(r'E:\SLAM数据\KITTI'))
@@ -41,9 +49,13 @@ def main():
     parser.add_argument('--start', type=int, required=True)
     parser.add_argument('--frames', type=int, default=80)
     parser.add_argument('--frame-ms', type=int, default=104)
+    parser.add_argument('--width', type=int, default=160)
+    parser.add_argument('--height', type=int, default=48)
     args = parser.parse_args()
     if args.start < 0 or args.frames < 2 or args.frame_ms < 1:
         parser.error('positive cadence, at least two frames and nonnegative start required')
+    if min(args.width, args.height) < 19:
+        parser.error('width and height must be >=19 for the current V1 profile')
     encoder, probe = shutil.which('ffmpeg'), shutil.which('ffprobe')
     if not encoder or not probe:
         parser.error('ffmpeg and ffprobe are required for verified H.264 MP4 previews')
@@ -68,7 +80,7 @@ def main():
     if indices.tolist() != list(range(args.start, end + 1)):
         parser.error('this cadence would drop/duplicate source frames; choose a closer cadence')
 
-    sid = (f'kitti{args.sequence}_f{args.start:06d}_f{end:06d}__160x48__'
+    sid = (f'kitti{args.sequence}_f{args.start:06d}_f{end:06d}__{args.width}x{args.height}__'
            f'f{args.frames:06d}__dt{args.frame_ms}ms__gray_resize__v01')
     out = ROOT / 'input/stimuli/natural/kitti' / sid
     dat = out / (sid + '.dat')
@@ -92,7 +104,7 @@ def main():
                 source_shape = image.size
             if image.size != source_shape:
                 raise ValueError('source image geometry changes inside clip')
-            frames.append(image.convert('L').resize((160, 48), Image.Resampling.LANCZOS).tobytes())
+            frames.append(image.convert('L').resize((args.width, args.height), Image.Resampling.LANCZOS).tobytes())
         mapping.append(dict(frame=frame, source_frame=source_index,
                             source_time_s=float(times[source_index]), target_time_s=float(target[frame]),
                             target_relative_time_s=frame * args.frame_ms / 1000,
@@ -122,15 +134,13 @@ def main():
             short_reference_end_frame=int(short_reference['reference_end_index'][source_index])))
 
     width, height = source_shape
-    sx, sy = 160 / width, 48 / height
-    intrinsics = dict(fx_px=float(p0[0, 0] * sx), fy_px=float(p0[1, 1] * sy),
-                      cx_px=float((p0[0, 2] + .5) * sx - .5),
-                      cy_px=float((p0[1, 2] + .5) * sy - .5))
+    sx, sy = args.width / width, args.height / height
+    intrinsics = scaled_intrinsics(p0, source_shape, (args.width, args.height))
     out.mkdir(parents=True, exist_ok=False)
     (out / 'preview').mkdir()
-    write_stimulus(dat, 160, 48, frames)
+    write_stimulus(dat, args.width, args.height, frames)
     info = inspect_stimulus(dat)
-    if info != dict(width=160, height=48, frames=args.frames, channels=1, type=4):
+    if info != dict(width=args.width, height=args.height, frames=args.frames, channels=1, type=4):
         raise AssertionError('native DAT header verification failed')
     for (frame, image), original in zip(iter_stimulus(dat), frames):
         if image.tobytes() != original:
@@ -147,10 +157,11 @@ def main():
     write_json(out / 'intrinsics.json', intrinsics)
     preview = out / 'preview/input.mp4'
     rate = Fraction(1000, args.frame_ms)
+    preview_height = max(2, 2 * round(1280 * args.height / args.width / 2))
     subprocess.run([
         encoder, '-hide_banner', '-loglevel', 'error', '-n', '-f', 'rawvideo',
-        '-pixel_format', 'gray', '-video_size', '160x48', '-framerate', str(rate), '-i', 'pipe:0',
-        '-vf', 'scale=1280:384:flags=neighbor', '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+        '-pixel_format', 'gray', '-video_size', f'{args.width}x{args.height}', '-framerate', str(rate), '-i', 'pipe:0',
+        '-vf', f'scale=1280:{preview_height}:flags=neighbor', '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
         '-crf', '18', '-movflags', '+faststart', str(preview)], input=b''.join(frames), check=True)
     video = json.loads(subprocess.check_output([
         probe, '-v', 'error', '-select_streams', 'v:0', '-show_entries',
@@ -186,7 +197,7 @@ def main():
         source_hashes={str(path): file_sha256(path) for path in (pose_path, times_path, calib_path)},
         generator_hashes={name: file_sha256(ROOT / name) for name in (
             'tools/prepare_kitti_heading_clip.py', 'src/mstd/egomotion_truth.py')},
-        limitations=['Near-forward real-world clip; measured rotation and dynamic objects remain.',
+        limitations=['Real-world KITTI clip; measured rotation and dynamic objects remain.',
                      'Selected using GT before model response. No accuracy acceptance has been established.',
                      'Centered GT references use future poses only during external evaluation.',
                      'Retain native exposure offsets and causal model latency when comparing curves.'])
@@ -200,7 +211,7 @@ def main():
                files_sha256={path.relative_to(out).as_posix(): file_sha256(path)
                              for path in sorted(out.rglob('*')) if path.is_file()}))
     append_registry(ROOT / 'input/registry.csv', dict(path=dat.relative_to(ROOT).as_posix(),
-                    width=160, height=48, frames=args.frames, channels=1,
+                    width=args.width, height=args.height, frames=args.frames, channels=1,
                     sha256=meta['stimulus_sha256'], scope='reusable'))
     append_registry(ROOT / 'experiments/registry.csv', dict(id=sid, kind='stimulus',
                     path=out.relative_to(ROOT).as_posix(), status='completed', stimulus_ids=sid,

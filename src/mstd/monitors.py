@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from .v1_recording import RawWriter,dump_json
+from .heading_feedback import TICK_FIELDS, TICK_UNITS
 
 
 class ArrayMonitor:
@@ -34,6 +35,15 @@ class ArrayMonitor:
                 'shape':[len(self.indices),*self.shape],
                 'sample_indices':self.indices,'timestamps_s':self.times,**self.extra})
 
+    def append_batch(self, values, indices, timestamps_s):
+        values = np.asarray(values)
+        if (values.shape != (len(indices), *self.shape) or len(indices) != len(timestamps_s)
+                or not np.isfinite(values).all()):
+            raise ValueError('invalid monitor batch')
+        self.stream.write(values.astype('<f4', copy=False).tobytes())
+        self.indices.extend(indices)
+        self.times.extend(timestamps_s)
+
 
 class ModelMonitors:
     def __init__(self,output,model,provenance):
@@ -41,6 +51,7 @@ class ModelMonitors:
         self.config=model.config['monitors']
         self.stride=self.config['every_n_frames']
         self.arrays={}
+        self.feedback_ticks = None
         self.raw=None
         self.raw_indices=[]
         self.raw_times=[]
@@ -59,12 +70,45 @@ class ModelMonitors:
                 target=({'mt_projection':'mt_exc_rates','mt_pooling':'mt_filtered_rates','mt_normalization':'mt_readout_activity'}[name]
                         if self.spiking else name)
                 extra={'directions_rad':directions,'coordinates':'x-right_y-down'}
+                if model.config['mt_backend']=='learned_continuous':
+                    units='dimensionless'
+                    extra.update(semantic='eight-channel synthesis of frozen gated direction evidence; not Hz; projection/pooling aliases of activity',
+                                 direction_mode=model.config['mt_direction_readout']['mode'],
+                                 synthesis='sum(activity * direction_unit) equals the exact MT vector field',
+                                 timestamp_reference='frame_start; available at frame end',
+                                 v1_center_delay_frames=4)
                 if self.spiking:extra.update(timestamp_reference='frame_end',semantic={
                     'direction_rates':'observed MT excitatory spike count / frame duration',
                     'pooled_rates':'causal exponential rate trace; no spatial pooling',
                     'activity':'rate readout adapter; not neural divisive normalization'}[key])
+                if self.spiking and key == 'activity' and model.config['mt_readout_radius']:
+                    extra.update(spatial_readout_radius=model.config['mt_readout_radius'],
+                                 semantic='boundary-normalized spatial mean of normalized MT rate traces, supplied to MSTd each tick')
                 monitor=ArrayMonitor(root/target,(8,model.height,model.width),'DYX',units,extra)
                 self.arrays[target]=(monitor,key)
+        if model.config['mt_backend']=='learned_continuous' and self.config['mt_normalization']:
+            self.arrays['mt_vectors']=(ArrayMonitor(
+                root/'mt_vectors',(2,model.height,model.width),'CYX','dimensionless',
+                dict(component_names=['image_x_right','image_y_down'],timestamp_reference='frame_start; available at frame end',
+                     v1_center_delay_frames=4,semantic=('corrected MT before reliability weighting' if model.heading_weighting else 'exact vector field supplied to MSTd; not dense velocity'))), 'vectors')
+        if (getattr(model.mt,'rescue',None) or (hasattr(model.mt,'config') and getattr(model.mt.config,'motion_gate_enabled',True) is False)) and self.config['mt_motion_rescue']:
+            for name,shape,layout,units,key in (
+                ('mt_legacy_vectors',(2,model.height,model.width),'CYX','dimensionless original MT before additive rescue','legacy_vectors'),
+                ('mt_rescue_added',(model.height,model.width),'YX','binary newly admitted locations','rescue_added'),
+                ('mt_rescue_probability',(model.height,model.width),'YX','local motion probability, not direction reliability','rescue_probability')):
+                self.arrays[name]=(ArrayMonitor(root/name,shape,layout,units,dict(policy='additive rescue' if getattr(model.mt,'rescue',None) else 'hard gate disabled; rescue-named monitors describe legacy mask difference',image_center_delay_frames=4)),key)
+        if model.heading_weighting and self.config['heading_weighting']:
+            for name,shape,layout,units,key in (
+                ('heading_weighting_confidence',(model.height,model.width),'YX','legacy direction reliability probability','confidence'),
+                ('heading_weighting_vectors',(2,model.height,model.width),'CYX','dimensionless weighted heading votes','vectors')):
+                self.arrays[name]=(ArrayMonitor(root/name,shape,layout,units,
+                    dict(timestamp_reference='frame_start; available at frame end',image_delay_frames=4,
+                         confidence_calibrated_for='legacy linear direction, transferred to corrected MT')),key)
+        if self.spiking and self.config['mt_normalization'] and model.config['mt_readout_radius']:
+            self.arrays['mt_unpooled_readout_activity'] = (ArrayMonitor(
+                root/'mt_unpooled_readout_activity',(8,model.height,model.width),'DYX','dimensionless',
+                dict(directions_rad=directions,timestamp_reference='frame_end',
+                     semantic='normalized MT rate traces before spatial readout averaging')), 'unpooled_activity')
         if self.spiking:
             if self.config['mt_projection']:
                 self.arrays['mt_inh_rates']=(ArrayMonitor(root/'mt_inh_rates',(8,model.height,model.width),'DYX','Hz',
@@ -105,6 +149,20 @@ class ModelMonitors:
                 for group in groups:
                     self.spike_streams[group]=(event_root/f'{group}.events').open('xb')
                     self.spike_records[group]=0
+        if self.config.get('heading_feedback') and model.heading_feedback:
+            extra = {'timestamp_reference':'tick_end', 'directions_rad':directions,
+                     'coordinates':'x-right_y-down', 'heading_feedback':model.config['heading_feedback']}
+            for key, units in (('support','dimensionless'), ('generated','effective conductance increment'),
+                               ('arrived','effective conductance increment'), ('conductance','effective conductance')):
+                name = 'heading_feedback_' + key
+                self.arrays[name] = (ArrayMonitor(root/name, (8,model.height,model.width), 'DYX', units, extra), key)
+            self.arrays['heading_feedback_weights'] = (ArrayMonitor(
+                root/'heading_feedback_weights', (len(model.centers),), 'K', 'dimensionless',
+                {'centers_px':[list(c) for c in model.centers], 'timestamp_reference':'tick_end'}), 'weights')
+            self.feedback_ticks = ArrayMonitor(root/'heading_feedback_ticks', (len(TICK_FIELDS),), 'F', 'mixed',
+                {'fields':list(TICK_FIELDS), 'field_units':list(TICK_UNITS),
+                 'dt_ms':model.config['spiking']['dt_ms'], 'timestamp_reference':'tick_end',
+                 'note':'all neural ticks, independent of frame monitor stride; arrived/conductance include external callback events'})
         if self.config['mstd'] and model.mstd:
             extra={'centers_px':[list(c) for c in model.centers],
                    'bearing_calibrated':model.intrinsics is not None}
@@ -119,6 +177,12 @@ class ModelMonitors:
             self.summary_writer.writeheader()
 
     def record(self,state,index,compute_s):
+        if self.feedback_ticks:
+            feedback = state['heading_feedback']
+            times = feedback['timestamps_s']
+            first = feedback['first_tick']
+            self.feedback_ticks.append_batch(self.model.ops.host(feedback['ticks']),
+                                             list(range(first, first+len(times))), times)
         if index%self.stride:return
         op=self.model.ops
         time=state['timestamp_s']
@@ -126,7 +190,11 @@ class ModelMonitors:
             self.raw.append(op.host(state['v1']))
             self.raw_indices.append(index);self.raw_times.append(time)
         for name,(monitor,key) in self.arrays.items():
-            if name.startswith('mt_'):
+            if name.startswith('heading_weighting_'):
+                value=op.host(state['heading_weighting'][key])
+            elif name.startswith('heading_feedback_'):
+                value=op.host(state['heading_feedback'][key])
+            elif name.startswith('mt_'):
                 value=op.host(state['mt'][key])
             else:
                 value=np.asarray(state['mstd'][key])
@@ -166,6 +234,7 @@ class ModelMonitors:
                                  'monitor_every_n_frames':self.stride})
                     dump_json(path,meta)
             for monitor,_ in self.arrays.values():monitor.close(success)
+            if self.feedback_ticks:self.feedback_ticks.close(success)
         finally:
             for stream in self.spike_streams.values():stream.close()
             if success and self.spike_streams:
@@ -187,7 +256,9 @@ class ModelMonitors:
                 'mstd':'mstd_activity' in self.arrays}
         active.update({name:({'mt_projection':'mt_exc_rates','mt_pooling':'mt_filtered_rates','mt_normalization':'mt_readout_activity'}[name]
                             if self.spiking else name) in self.arrays for name in ('mt_projection','mt_pooling','mt_normalization')})
-        active.update(spikes=bool(self.spike_streams),neural_state='mt_exc_voltage' in self.arrays)
+        active.update(spikes=bool(self.spike_streams),neural_state='mt_exc_voltage' in self.arrays,
+                      heading_feedback=self.feedback_ticks is not None,
+                      heading_weighting='heading_weighting_confidence' in self.arrays)
         return {'requested':self.config,'active':active,'saved_arrays':list(self.arrays),
             'every_n_frames':self.stride,
             'note':'unrecorded frames are still processed; disabled layer monitors are inactive'}

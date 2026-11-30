@@ -1,0 +1,47 @@
+{
+  "files": [
+    {
+      "path": "src/mstd/heading_weighting.py",
+      "sha256": "47a47bc701142929b5bcd9a18fa9bd4ea4f3ed0eeb4a8d3c512bf9729c61b775",
+      "bytes": 3424
+    },
+    {
+      "path": "src/mstd/model.py",
+      "sha256": "ef9939330199fdca9920d4c991c2d4539f127bd7f5aea3e652aa672a9174ef56",
+      "bytes": 24560
+    },
+    {
+      "path": "src/mstd/simulation.py",
+      "sha256": "387825b13b4e372087247ab8eae11f2972332879d7087fbf432690dd37a23875",
+      "bytes": 7085
+    },
+    {
+      "path": "src/mstd/monitors.py",
+      "sha256": "0b6bb33ad936ae9bf0d7a40569dfb003d494da4615a3c6c1ec07ee75d4ea1581",
+      "bytes": 17366
+    },
+    {
+      "path": "configs/model_constraint_residual_reliable_v01.json",
+      "sha256": "8546a152fd46a00aeee3e164b0ea31b4d4fe81ba5a585fdd22d2c16bb24ebbd8",
+      "bytes": 1677
+    },
+    {
+      "path": "tests/test_heading_weighting_entry.py",
+      "sha256": "e62749367c7758e4c0fa6bf61373e813b34f2427300f097cbf946b7b3f5bb266",
+      "bytes": 4357
+    },
+    {
+      "path": "tools/check_reliable_model_entry.py",
+      "sha256": "700c95da752d4cccd83b78356e9d4d7a1be50e191f4189ea7678354d35dbb81b",
+      "bytes": 5066
+    },
+    {
+      "path": "docs/RELIABLE_MODEL_INTEGRATION_V01.md",
+      "sha256": "203a0116d1de3eff734b6f40e3c10d9a5eb2ac328740a02e6545591afcf6d2c7",
+      "bytes": 8216
+    }
+  ],
+  "old_configs_preserved": true,
+  "weights_retrained": false,
+  "spiking_migration": false
+}

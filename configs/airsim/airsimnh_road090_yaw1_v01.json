@@ -1,0 +1,10 @@
+{
+  "schema": "mstd-airsim-rotation-controls-v1",
+  "id": "airsimnh_road090_yaw1",
+  "base_route": "configs/airsim/airsimnh_road090_s30kmh_heading_v01.json",
+  "base_route_sha256": "5598aa66a742f7ba3a34bdfd420c2bdc27b57ceae85242b36ef77e7c9cb904b0",
+  "probe_run": "experiments/validation/20261126_204459_670847__airsimnh_road090_s30kmh_probe__airsim_rpc__r01",
+  "yaw_rates_deg_s": [-1.0, 1.0],
+  "initial_translation_heading_deg": 0.0,
+  "notes": "Fixed world straight road trajectory; camera world yaw changes at signed assigned-time rate. Camera-relative translation heading is time-varying, not fixed0deg. Pure rotation retains camera optical center. Same-map diagnostic input, not real turning/curved-path acceptance."
+}

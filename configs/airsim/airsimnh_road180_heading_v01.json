@@ -1,0 +1,21 @@
+{
+  "schema": "mstd-airsim-road-heading-v1",
+  "source_survey": "experiments/validation/20261125_222213_410350__airsimnh_height_compare__airsim_rpc__r01",
+  "source_child": "h00_1p60m",
+  "source_summary_sha256": "1d2893b96eaabb0ef1f52cea7a65789d0f416388ba0444830bf1c3adf1043035",
+  "settings": "configs/airsim/airsimnh_road_capture_v01.json",
+  "settings_sha256": "3fc83ca2f4062cf58e793212258be4d900af6d5913261e6b9d2cec539c95416c",
+  "candidate_label": "direction_180",
+  "road_yaw_deg": 180.0,
+  "height_m": 1.6,
+  "speed_mps": 3.0,
+  "frame_ms": 104.0,
+  "frames": 100,
+  "warmup_frames": 20,
+  "heading_degrees": [-15, -7, 0, 7, 15],
+  "static_control_heading_degrees": [0],
+  "probe_samples": 11,
+  "surface_height_tolerance_m": 0.1,
+  "settle_s": 0.2,
+  "notes": "Candidate chosen from static road views; route must be probed. Camera yaw=road yaw-heading, fixed within each clip. Constant world Z; no automatic terrain following. One 0deg static view control only."
+}

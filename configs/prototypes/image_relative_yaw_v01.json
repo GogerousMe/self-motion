@@ -1,0 +1,19 @@
+{
+  "schema": "image-relative-yaw-offline-v1",
+  "window_frames": 4,
+  "frame_ms": 104,
+  "max_corners": 1200,
+  "quality_level": 0.01,
+  "min_distance_px": 5,
+  "forward_backward_px": 0.5,
+  "min_tracks": 60,
+  "rotation_residual_px": 0.75,
+  "rotation_inlier_fraction": 0.85,
+  "essential_ransac_px": 0.75,
+  "essential_min_positive_fraction": 0.5,
+  "static_median_flow_px": 0.1,
+  "static_p90_flow_px": 0.25,
+  "min_grid_cells": 6,
+  "seed": 32001,
+  "notes": "Freeze before six-case evaluation. Original640x192 grayscale image correspondences plus K only; no pose, depth, speed, motion label or GT input. Causal4-frame average, not instantaneous adjacent yaw. Jackknife sensitivity is not calibrated uncertainty."
+}

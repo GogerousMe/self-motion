@@ -1,0 +1,166 @@
+{
+  "schema": "mstd-v02-development-entry-verification-v1",
+  "cases": 11,
+  "frames_per_variant": 1100,
+  "max_heading_difference_deg": 0.0,
+  "validity_identical": true,
+  "all_variants": [
+    {
+      "case": "static_h000",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "static_h000",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "translation_hm009",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "translation_hm009",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "translation_hp009",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "translation_hp009",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "rotation_smooth_left",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "rotation_smooth_left",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "rotation_linear_right",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "rotation_linear_right",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_hm006_yp065",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_hm006_yp065",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_hp006_ym065",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_hp006_ym065",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_smooth_hm003_right",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_smooth_hm003_right",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_smooth_hp003_left",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_smooth_hp003_left",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_linear_hm009_left",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_linear_hm009_left",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_linear_hp009_right",
+      "variant": "reference",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    },
+    {
+      "case": "mixed_linear_hp009_right",
+      "variant": "candidate",
+      "frames": 100,
+      "max_heading_difference_deg": 0.0,
+      "validity_identical": true
+    }
+  ],
+  "normal_entry_integrated": false,
+  "independent_acceptance": false,
+  "original_acceptance_passed": false
+}

@@ -1,5 +1,7 @@
 # Python V1–MT–MSTd 自运动模型
 
+**2026-11-30当前研究状态：** 平移与偏航混合运动的连续模型研究以time_aware_rotation_v02作为时间补偿开发基线；新11条件独立验收尚未通过，v03/v04为失败开发候选，正常入口未启用这些补偿。开发运行与边界见[时间补偿开发基线](docs/TIME_COMPENSATION_DEVELOPMENT_BASELINE_V01.md)。下列脉冲主线说明属于其他既有后端，不代表本轮实验是脉冲实现。
+
 **2026-11-08：Python脉冲主线默认GPU。** `run_model.py`默认使用`model_python_spiking.json`与PyTorch/CUDA；加`--device cpu`即可切换NumPy/CPU。环境检查、运行命令和验收指标见[GPU运行说明](docs/GPU_EXECUTION.md)。GPU性能尚待服务器实测。
 
 **文件管理入口：** 所有会话先读 [AGENTS.md](AGENTS.md) 和 [目录与命名规范](docs/FILE_ORGANIZATION.md)。刺激在 `input/`，验证在 `experiments/`，正式响应和展示按运行编号分别存放；旧路径见 [迁移索引](docs/migrations/20261107_layout/paths.csv)。
@@ -78,6 +80,8 @@ Python 是模型主体，C++ V1 作为独立数值对照。监视器保存连续
 v0.3 新增 `generate-calibration` 与 `analyze-calibration`：生成八方向光栅／纹理刺激，并对真实V1响应输出方向误差及滤波器活动报告。缺少响应时明确标为pending；Linux采集流程见上面的说明。
 
 v0.4 新增 `generate-selfmotion --output input/stimuli/selfmotion/selfmotion_suite__80x80__f000080__dt50ms__14cases__v01 --video`：在静态三维点云／地面点阵中模拟相机运动，导出真实图像AVI、V1输入DAT、相机参数和逐帧真值。包含14个条件；后退／旋转／曲率解码仍需扩展后端。
+Python 脉冲 MT 的第四阶段 MSTd→MT 反馈、几何门控、消融命令及 MP4 展示见 [MSTD_MT_FEEDBACK_STAGE4_V01.md](docs/MSTD_MT_FEEDBACK_STAGE4_V01.md)。反馈默认关闭，新增闭环收益由配对实验验证。
+
 # CARLsim 脉冲 MT（可选后端）
 
 新增离线 `V1连续响应 → CARLsim泊松输入 → MT兴奋/抑制神经元 → 脉冲率读出 → 连续MSTd`。

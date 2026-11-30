@@ -1,0 +1,14 @@
+{
+  "schema": "time-aware-rotation-interface-v4-development",
+  "frame_ms": 104,
+  "observation_window_frames": 4,
+  "history_endpoints": 5,
+  "trend_history_endpoints": 9,
+  "minimum_observations": 3,
+  "minimum_trend_observations": 5,
+  "maximum_extrapolation_frames": 1,
+  "rate_residual_floor_deg_s": 0.1,
+  "robust_iterations": 5,
+  "slope_significance_multiplier": 2.5,
+  "notes": "Development, no parameter search: 9 endpoints for trend and 5 recent for level. Recent significant slope takes precedence; long slope may align recent samples only if it reduces their median absolute residual. Recent or long evidence of steady timing permits raw recent median. Otherwise unavailable. No changed neural or publication gates."
+}

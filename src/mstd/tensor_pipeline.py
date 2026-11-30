@@ -85,12 +85,22 @@ class TensorMSTd:
 
     def reset(self):
         self.activity = self.ops.zeros((len(self.centers),))
+        self.scores = self.ops.zeros((len(self.centers),))
 
     def step(self,mt,duration_s,return_state=True):
         if not isfinite(duration_s) or duration_s<=0:
             raise ValueError('positive finite duration required')
         op,cfg = self.ops,self.config
         v = mt['vectors']
+        # Optional scoring weights must not manufacture valid local evidence.
+        # Uniform-flow support still uses v, as do the radial template scores.
+        support = mt.get('support_vectors',v)
+        if 'support_vectors' in mt:
+            if tuple(support.shape)!=(2,self.spec.height,self.spec.width):
+                raise ValueError('support_vectors must match the calibrated 2HW grid')
+            finite = bool(op.torch.isfinite(support).all()) if op.torch else np.isfinite(support).all()
+            if not finite:
+                raise ValueError('finite support_vectors required')
         if op.torch:
             norm = (v*v).sum(dim=0).sqrt().sum()
             score = (self.templates*v).sum(dim=(1,2,3))/norm.clamp_min(1e-12)
@@ -101,6 +111,7 @@ class TensorMSTd:
             score = np.maximum((self.templates*v).sum(axis=(1,2,3))/max(float(norm),1e-12),0)
             if norm<=1e-12:
                 score = op.zeros((len(self.centers),))
+        self.scores = score
         remaining = duration_s
         while remaining>1e-12:
             dt = min(cfg.max_step_s,remaining)
@@ -119,12 +130,12 @@ class TensorMSTd:
         uniform_score = active_fraction = None
         if self.validity_config.mode == 'geometry_support':
             if op.torch:
-                amplitude = (v*v).sum(dim=0).sqrt()
+                amplitude = (support*support).sum(dim=0).sqrt()
                 uniform = v.sum(dim=(1,2)).square().sum().sqrt()/norm.clamp_min(1e-12)
                 fraction = (amplitude >= self.validity_config.local_evidence_threshold).float().mean()
                 uniform_score, active_fraction = op.host(op.torch.stack((uniform, fraction))).tolist()
             else:
-                amplitude = np.sqrt((v*v).sum(axis=0))
+                amplitude = np.sqrt((support*support).sum(axis=0))
                 uniform_score = float(np.linalg.norm(v.sum(axis=(1,2)))/max(float(norm), 1e-12))
                 active_fraction = float((amplitude >= self.validity_config.local_evidence_threshold).mean())
         valid, validity = decide_validity(self.validity_config, cfg, mt['evidence'], margin,

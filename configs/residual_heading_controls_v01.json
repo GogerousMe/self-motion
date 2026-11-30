@@ -1,0 +1,160 @@
+{
+  "schema": "residual-heading-controls-v1",
+  "model_config": "configs/model_constraint_residual_v01.json",
+  "parent_run_ids": [
+    "20261123_235252__residual_heading_80x80_f000040__py_rate_cpu__r01"
+  ],
+  "cases": [
+    {
+      "id": "kitti04_160",
+      "stimulus": "input/stimuli/natural/kitti/kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01/kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01.dat",
+      "sha256": "438677c3359420dfd6fb2d39bf24c73579203f9785d146244dfbe410e4952437",
+      "frames": 80,
+      "width": 160,
+      "height": 48,
+      "frame_ms": 104,
+      "intrinsics": {
+        "fx_px": 92.2794388254486,
+        "fy_px": 91.73075027027026,
+        "cx_px": 78.11498205546492,
+        "cy_px": 23.31972756756757
+      },
+      "static": false,
+      "warmup_frames": 20,
+      "truth": "input/stimuli/natural/kitti/kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01/kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01.truth.jsonl",
+      "truth_sha256": "c306f844749883cbd200c97275673ab09cb2bba7437e3c42837bf11141f90426",
+      "saved_v1": "experiments/validation/20261109_234047__kitti04_f000153_f000232_160x48_f000080__py_spike_cuda__s0043__r01/monitors/v1"
+    },
+    {
+      "id": "kitti04_320",
+      "stimulus": "input/stimuli/natural/kitti/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01.dat",
+      "sha256": "bd4ff51c6858cb5581a334a026d10fd943e82b92af1b3977c5b21ac98be0dfbc",
+      "frames": 80,
+      "width": 320,
+      "height": 96,
+      "frame_ms": 104,
+      "intrinsics": {
+        "fx_px": 184.5588776508972,
+        "fy_px": 183.46150054054053,
+        "cx_px": 156.72996411092984,
+        "cy_px": 47.13945513513514
+      },
+      "static": false,
+      "warmup_frames": 20,
+      "truth": "input/stimuli/natural/kitti/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01.truth.jsonl",
+      "truth_sha256": "0786cf41ae6860ba007e7bc698679f9ffd6e7769242608b759d8a3e590682819"
+    },
+    {
+      "id": "kitti01_160",
+      "stimulus": "input/stimuli/natural/kitti/kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01/kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01.dat",
+      "sha256": "26796b6ecb6a52940319ce3da3bb304bedfc7a31a0b42a70f401366e17a162a5",
+      "frames": 80,
+      "width": 160,
+      "height": 48,
+      "frame_ms": 104,
+      "intrinsics": {
+        "fx_px": 92.68087026591458,
+        "fy_px": 91.76885106382979,
+        "cx_px": 77.8487896857373,
+        "cy_px": 23.20838723404255
+      },
+      "static": false,
+      "warmup_frames": 20,
+      "truth": "input/stimuli/natural/kitti/kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01/kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01.truth.jsonl",
+      "truth_sha256": "84e87d0805a73e8d03fde55b30bfd37884930549ea3e7d2a387b1381b35c94d1"
+    },
+    {
+      "id": "kitti08_160",
+      "stimulus": "input/stimuli/natural/kitti/kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01/kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01.dat",
+      "sha256": "aa04f91d881990242ca09557fb16af8661fabfa94559dbe85bfe3e057e958516",
+      "frames": 80,
+      "width": 160,
+      "height": 48,
+      "frame_ms": 104,
+      "intrinsics": {
+        "fx_px": 92.2794388254486,
+        "fy_px": 91.73075027027026,
+        "cx_px": 78.11498205546492,
+        "cy_px": 23.31972756756757
+      },
+      "static": false,
+      "warmup_frames": 20,
+      "truth": "input/stimuli/natural/kitti/kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01/kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01.truth.jsonl",
+      "truth_sha256": "9603f1097cdb97316c8b1331dcd6e60127a79331f412772256536a621a47bf6e"
+    },
+    {
+      "id": "kitti04_static",
+      "stimulus": "input/stimuli/natural/kitti/kitti04_f000193_repeat__160x48__f000080__dt104ms__gray_static__v01/kitti04_f000193_repeat__160x48__f000080__dt104ms__gray_static__v01.dat",
+      "sha256": "2a0a4c14b2fc51a77fea57280f9358aef35bc49b196b5ef204cf9d54356416ac",
+      "frames": 80,
+      "width": 160,
+      "height": 48,
+      "frame_ms": 104,
+      "intrinsics": {
+        "fx_px": 92.2794388254486,
+        "fy_px": 91.73075027027026,
+        "cx_px": 78.11498205546492,
+        "cy_px": 23.31972756756757
+      },
+      "static": true,
+      "warmup_frames": 20
+    },
+    {
+      "id": "ground_original",
+      "stimulus": "input/stimuli/selfmotion/direction_spectrum_controls__80x80__f000040__dt50ms__v01__t20261123_185218/c0082_reproduction.dat",
+      "sha256": "bf2c0c61d1e8993491a4c4f524afe025ea03b17c1a19a9d5ee6663546f2304c5",
+      "frames": 40,
+      "width": 80,
+      "height": 80,
+      "frame_ms": 50,
+      "intrinsics": {
+        "fx_px": 40.00000000000001,
+        "fy_px": 40.00000000000001,
+        "cx_px": 39.5,
+        "cy_px": 39.5
+      },
+      "static": false,
+      "expected_heading_deg": 0,
+      "warmup_frames": 20,
+      "prior_heading_case": "c0010_reproduction"
+    },
+    {
+      "id": "ground_hard",
+      "stimulus": "input/stimuli/selfmotion/vote_moment_readout_eval__80x80__f000040__dt50ms__v01__t20261123_205435/c0022_holdout.dat",
+      "sha256": "cdea06263c6b7193f14eeb9874d53865dc4addceb2854bb72086bd74f54a17ad",
+      "frames": 40,
+      "width": 80,
+      "height": 80,
+      "frame_ms": 50,
+      "intrinsics": {
+        "fx_px": 40.00000000000001,
+        "fy_px": 40.00000000000001,
+        "cx_px": 39.5,
+        "cy_px": 39.5
+      },
+      "static": false,
+      "expected_heading_deg": 0,
+      "warmup_frames": 20,
+      "prior_heading_case": "c0004_regression_texture"
+    },
+    {
+      "id": "ground_static",
+      "stimulus": "input/stimuli/selfmotion/constraint_residual_screen__80x80__f000040__dt50ms__v01__t20261123_232105/c0063_holdout.dat",
+      "sha256": "15e6865ba09b696c13199bcf3ebc199dae8f38ea0ee95a5f17d218821e6b945e",
+      "frames": 40,
+      "width": 80,
+      "height": 80,
+      "frame_ms": 50,
+      "intrinsics": {
+        "fx_px": 40.00000000000001,
+        "fy_px": 40.00000000000001,
+        "cx_px": 39.5,
+        "cy_px": 39.5
+      },
+      "static": true,
+      "expected_heading_deg": null,
+      "warmup_frames": 20,
+      "prior_heading_case": "c0039_holdout"
+    }
+  ]
+}

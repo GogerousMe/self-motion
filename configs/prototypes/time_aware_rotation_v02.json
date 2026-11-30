@@ -1,0 +1,12 @@
+{
+  "schema": "time-aware-rotation-interface-v2",
+  "frame_ms": 104,
+  "observation_window_frames": 4,
+  "history_endpoints": 5,
+  "minimum_observations": 3,
+  "maximum_extrapolation_frames": 1,
+  "rate_residual_floor_deg_s": 0.1,
+  "robust_iterations": 5,
+  "slope_significance_multiplier": 2.5,
+  "notes": "Fixed before capture: retain steady median; robust local rate fit for resolved change. Integrate rate over c->c+/-1 and project finite rotation, matching symmetric image support. Estimated observations only, endpoints<=p-1, target c=p-4. No removal of neural delay; uncertainty uncalibrated."
+}

@@ -1,0 +1,25 @@
+{
+  "SettingsVersion": 1.2,
+  "SimMode": "ComputerVision",
+  "RpcEnabled": true,
+  "ApiServerPort": 41451,
+  "CameraDefaults": {
+    "CaptureSettings": [
+      {
+        "ImageType": 0,
+        "Width": 640,
+        "Height": 192,
+        "FOV_Degrees": 82,
+        "MotionBlurAmount": 0,
+        "AutoExposureMinBrightness": 0.64,
+        "AutoExposureMaxBrightness": 0.64
+      },
+      {
+        "ImageType": 1,
+        "Width": 640,
+        "Height": 192,
+        "FOV_Degrees": 82
+      }
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "source_run": "20261124_010933_851__residual_entry_mixed_f000520__py_rate_cuda__r01",
+  "source_files": [
+    {
+      "path": "tools/run_residual_reliability.py",
+      "sha256": "4e2d7053ec2f1e3e7e4c39d99881a9faf36591db98cb5150f39edcf1182a11a5",
+      "bytes": 11181
+    },
+    {
+      "path": "tests/test_residual_reliability.py",
+      "sha256": "f13ef085d0cb28707b3195be2586f84b92a96250c86efc0105246eb39dd0ca24",
+      "bytes": 2046
+    },
+    {
+      "path": "configs/readouts/legacy_reliability_v01.json",
+      "sha256": "2bbfee9db4b7e855ef21cbf626d5a933f9d0240c8af3e33d655819b730d40958",
+      "bytes": 2845
+    },
+    {
+      "path": "configs/readouts/legacy_reliability_provenance_v01.json",
+      "sha256": "be8fcc18d9b66fb20df7d9beb1de928caabc8dc5c73e6909394bad9b603a12a2",
+      "bytes": 1016
+    },
+    {
+      "path": "configs/readouts/motion_gate_v01.json",
+      "sha256": "98b18322b188680a8da1c2d7a9cba7469098d9b0964324bdec123bafc266e71f",
+      "bytes": 655309
+    },
+    {
+      "path": "tools/run_residual_entry_controls.py",
+      "sha256": "ae738cae9dfe74859c5011889cd17d0b5f6c4a7d1c2ac10082f143f6b6ff1b09",
+      "bytes": 13986
+    },
+    {
+      "path": "tools/run_mt_spatial_controls.py",
+      "sha256": "0f1ea22115bb655256a81148c1f1ae055f51a74cfe048fbdd840926c817cf047",
+      "bytes": 17776
+    },
+    {
+      "path": "docs/RESIDUAL_RELIABILITY_TRANSFER_V01.md",
+      "sha256": "9794ab37e9bc183415dbd8ca2f11ed7e5260b902364a6cbc4daad22dc4536664",
+      "bytes": 6854
+    }
+  ],
+  "feature_files": {
+    "configs/readouts/legacy_reliability_v01.json": "2bbfee9db4b7e855ef21cbf626d5a933f9d0240c8af3e33d655819b730d40958",
+    "configs/readouts/motion_gate_v01.json": "98b18322b188680a8da1c2d7a9cba7469098d9b0964324bdec123bafc266e71f",
+    "src/mstd/direction_reliability.py": "4d17700a6d554f7fc233dc3ecf0bfcc7f14b0ed14492af0637d88ac6987562f3",
+    "src/mstd/readout_pooling.py": "6b528802b4d67605fba54e96489eee5d5905697faa1fc1af5abb669d3b1f979e",
+    "src/mstd/learned_readout.py": "29e68ec5350948a6f95e7e584bbf2e0bbf7756687875c9437818eb8622fef13e",
+    "src/mstd/motion_validity.py": "bd076bfd76e50cd250e49d7b3e9cb8cf5ce4e5bfbf73182919618595a67abe58"
+  },
+  "requires_existing_source_responses": true,
+  "new_stimuli": false,
+  "model_training": false
+}

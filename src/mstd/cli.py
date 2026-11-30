@@ -61,6 +61,7 @@ def main(argv=None):
     simulate.add_argument('--output')
     simulate.add_argument('--backend', choices=['numpy','torch'])
     simulate.add_argument('--device')
+    simulate.add_argument('--frame-ms', type=float, help='actual fixed input cadence; overrides config, never inferred from DAT')
     simulate.add_argument('--intrinsics', help='camera JSON; enables calibrated bearing readout')
     simulate.add_argument('--max-frames', type=int)
     simulate.add_argument('--spike-seed', type=int, help='override Python MT Poisson seed')
@@ -73,7 +74,7 @@ def main(argv=None):
             config['input'] = {'kind':'stimulus_dat','path':args.stimulus}
         if args.v1_recording:
             config['input'] = {'kind':'v1_recording','path':args.v1_recording}
-        for name in ('output','backend','device','intrinsics','max_frames'):
+        for name in ('output','backend','device','frame_ms','intrinsics','max_frames'):
             if getattr(args,name) is not None:config[name]=getattr(args,name)
         if args.spike_seed is not None:
             if config['mt_backend'] != 'python_spiking':

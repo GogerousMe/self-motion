@@ -66,6 +66,8 @@ class ArrayOps:
 
     def array(self, value, double=False):
         if self.torch:
+            if isinstance(value, np.ndarray) and not value.flags.writeable:
+                value = value.copy()
             return self.torch.as_tensor(value, dtype=self.torch.float64 if double else self.torch.float32,
                                         device=self.device)
         return np.asarray(value, dtype=np.float64 if double else np.float32)

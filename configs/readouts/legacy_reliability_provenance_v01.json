@@ -1,0 +1,15 @@
+{
+  "study_id": "20261119_183732_929__direction_reliability_study__py_rate_cpu__r01",
+  "files": {
+    "configs/readouts/legacy_reliability_v01.json": "2bbfee9db4b7e855ef21cbf626d5a933f9d0240c8af3e33d655819b730d40958",
+    "configs/readouts/motion_gate_v01.json": "98b18322b188680a8da1c2d7a9cba7469098d9b0964324bdec123bafc266e71f",
+    "src/mstd/direction_reliability.py": "4d17700a6d554f7fc233dc3ecf0bfcc7f14b0ed14492af0637d88ac6987562f3",
+    "src/mstd/readout_pooling.py": "6b528802b4d67605fba54e96489eee5d5905697faa1fc1af5abb669d3b1f979e",
+    "src/mstd/learned_readout.py": "29e68ec5350948a6f95e7e584bbf2e0bbf7756687875c9437818eb8622fef13e",
+    "src/mstd/motion_validity.py": "bd076bfd76e50cd250e49d7b3e9cb8cf5ce4e5bfbf73182919618595a67abe58"
+  },
+  "historical_selected_application": "native",
+  "frozen_weights_unchanged": true,
+  "target": "legacy linear local direction error<=22.5deg",
+  "use_on_current_head": "exploratory unchanged-feature transfer; not calibrated new-head confidence"
+}

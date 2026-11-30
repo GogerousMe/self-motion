@@ -1,0 +1,14 @@
+{
+  "schema": "rotation-constrained-mt-offline-v1",
+  "frame_ms": 104,
+  "mt_center_delay_frames": 4,
+  "observer_delay_from_output_frames": 2,
+  "minimum_rotation_deg_s": 0.3,
+  "sensitivity_multiplier": 0.5,
+  "minimum_scale_weight_fraction": 0.5,
+  "minimum_pixel_flow": 0.05,
+  "rotation_dominant_residual_ratio": 0.2,
+  "flow_fb_absolute_px": 1.0,
+  "flow_fb_relative": 0.05,
+  "notes": "Freeze before controlled and real tests. Estimated yaw and image flow magnitude are extra observables, no GT/depth/pose at inference. MT magnitude retains dimensionless native vote strength, never treated as px/frame. Confidence/support/MSTd frozen. Missing observation falls back explicitly to uncorrected MT, never zero/GT yaw."
+}

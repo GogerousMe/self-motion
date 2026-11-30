@@ -20,6 +20,9 @@ from .mt_circuit import SpatialConfig, CompetitionConfig, COMPETITION_NEURON_PAR
 from .execution import execution_settings
 from .validity import ValidityConfig
 from .readout import ReadoutConfig
+from .heading_feedback import HeadingFeedbackConfig, HeadingFeedback
+from .learned_mt import LearnedMTConfig
+from .heading_weighting import HeadingWeightingConfig, ReliabilityHeadingWeighting
 
 DEFAULT_CONFIG = {
     'schema':'mstd-model-v1',
@@ -27,19 +30,22 @@ DEFAULT_CONFIG = {
     'output':'experiments/scratch/manual__model__r01',
     'backend':'numpy','device':'cpu','frame_ms':50,'max_frames':None,
     'projection_config':'configs/v1_projection.json','projection':'motionProj1',
-    'intrinsics':None,'mt_radius':1,'mstd_template_count':9,
+    'intrinsics':None,'mt_radius':1,'mt_readout_radius':0,'mstd_template_count':9,
     'mt_backend':'rate',
+    'mt_direction_readout':asdict(LearnedMTConfig()),
+    'heading_weighting':asdict(HeadingWeightingConfig()),
     'mstd_validity':asdict(ValidityConfig()),
     'mstd_readout':asdict(ReadoutConfig()),
     'mstd_dynamics':asdict(DynamicsConfig()),
     'spiking':SpikeConfig().description(),
     'mt_spatial':SpatialConfig().description(),
     'mt_competition':CompetitionConfig().description(),
+    'heading_feedback':HeadingFeedbackConfig().description(),
     'carlsim':{'executable':'','mode':'cpu','seed':42,'v1_rate_scale':1.0,'inhibition_enabled':True,'callback_layout':'legacy_mapped'},
     'layers':{'v1':True,'mt':True,'mstd':True},
     'monitors':{'v1':True,'mt_projection':True,'mt_pooling':True,
                 'mt_normalization':True,'mstd':True,'summary':True,'every_n_frames':1,
-                'spikes':False,'neural_state':False},
+                'spikes':False,'neural_state':False,'heading_feedback':False,'heading_weighting':False,'mt_motion_rescue':False},
     'progress_every':20,
 }
 
@@ -51,7 +57,7 @@ def model_config(value=None):
     unknown=set(value)-set(config)
     if unknown:raise ValueError(f'unknown model settings: {sorted(unknown)}')
     for key,item in value.items():
-        if key in ('input','layers','monitors','carlsim','spiking','mt_spatial','mt_competition','mstd_validity','mstd_readout','mstd_dynamics'):
+        if key in ('input','layers','monitors','carlsim','spiking','mt_spatial','mt_competition','heading_feedback','heading_weighting','mstd_validity','mstd_readout','mstd_dynamics','mt_direction_readout'):
             if not isinstance(item,dict) or set(item)-set(config[key]):
                 raise ValueError(f'invalid {key} settings')
             config[key].update(item)
@@ -62,13 +68,33 @@ def model_config(value=None):
     ValidityConfig(**config['mstd_validity'])
     ReadoutConfig(**config['mstd_readout'])
     DynamicsConfig(**config['mstd_dynamics'])
+    weighting=HeadingWeightingConfig(**config['heading_weighting'])
+    if weighting.enabled:
+        if (config['mt_backend']!='learned_continuous' or not config['layers']['mstd']
+                or config['mt_direction_readout']['mode']!='constraint_residual'):
+            raise ValueError('heading weighting requires corrected continuous MT and MSTd')
+        if config['mstd_validity']['mode']!='geometry_support':raise ValueError('weighting requires original geometry_support validity')
+    feedback = HeadingFeedbackConfig(**config['heading_feedback'])
+    if feedback.enabled:
+        if config['mt_backend'] != 'python_spiking' or not config['layers']['mt'] or not config['layers']['mstd']:
+            raise ValueError('heading feedback requires Python spiking MT and MSTd enabled')
+        if config['mstd_validity']['mode'] != 'geometry_support':
+            raise ValueError('heading feedback requires geometry_support validity')
     spatial = SpatialConfig(**config['mt_spatial'])
     if spatial.enabled and config['mt_backend'] != 'python_spiking':
         raise ValueError('mt_spatial requires python_spiking backend')
     competition = CompetitionConfig(**config['mt_competition'])
     if competition.enabled and config['mt_backend'] != 'python_spiking':
         raise ValueError('mt_competition requires python_spiking backend')
-    if config['mt_backend'] not in ('rate','carlsim','python_spiking'):raise ValueError('unsupported MT backend')
+    if config['mt_backend'] not in ('rate','carlsim','python_spiking','learned_continuous'):raise ValueError('unsupported MT backend')
+    learned = LearnedMTConfig(**config['mt_direction_readout'])
+    if learned.rescue_enabled and (config['mt_backend']!='learned_continuous' or learned.mode!='constraint_residual'):
+        raise ValueError('motion rescue requires corrected continuous MT')
+    if config['mt_backend']=='learned_continuous':
+        if not config['layers']['mt'] or config['mt_radius'] != 0:
+            raise ValueError('learned continuous MT requires MT enabled and mt_radius=0')
+        if not all((learned.model_path, learned.model_sha256, learned.gate_path, learned.gate_sha256)):
+            raise ValueError('learned continuous MT requires frozen model and gate paths/hashes')
     if config['mt_backend']=='python_spiking':
         neural=SpikeConfig(**config['spiking'])
         ticks=config['frame_ms']/neural.dt_ms
@@ -110,8 +136,10 @@ def model_config(value=None):
     dt=config['frame_ms']
     if isinstance(dt,bool) or not isinstance(dt,(int,float)) or not isfinite(dt) or dt<=0:
         raise ValueError('positive finite frame_ms required')
-    for key in ('mt_radius','progress_every'):
+    for key in ('mt_radius','mt_readout_radius','progress_every'):
         if type(config[key]) is not int or config[key]<0:raise ValueError(f'invalid {key}')
+    if config['mt_readout_radius'] and config['mt_backend'] != 'python_spiking':
+        raise ValueError('MT spatial readout requires the Python spiking backend')
     if type(config['mstd_template_count']) is not int or config['mstd_template_count']<2:
         raise ValueError('at least two MSTd templates required')
     if config['max_frames'] is not None and (type(config['max_frames']) is not int or config['max_frames']<=0):
@@ -124,7 +152,10 @@ def load_model_config(path):
 
 
 class VisionModel:
-    """All enabled layers share one environment and one selected array device.
+    """V1 and MSTd use the selected array device.
+
+    Learned continuous MT explicitly computes on CPU and transfers its fields;
+    the spiking and legacy rate branches use the selected array device.
 
     Layer switches control computation. Monitor switches belong to the runner
     and do not change this model's state or outputs.
@@ -142,12 +173,20 @@ class VisionModel:
         self.intrinsics=self.config['intrinsics']
         self.centers=()
         if layers['mt']:
-            self.projection=load_projection(self.config['projection_config'],self.config['projection'])
-            self.mt=(PythonSpikingMT(self.ops,self.projection,width,height,SpikeConfig(**self.config['spiking']),
+            if self.config['mt_backend']=='learned_continuous':
+                from .learned_mt import LearnedDirectionMT
+                from .learned_readout import DIRECTIONS
+                self.projection=SimpleNamespace(directions_rad=tuple(DIRECTIONS))
+                self.mt=LearnedDirectionMT(self.ops,width,height,self.config['frame_ms'],
+                                           LearnedMTConfig(**self.config['mt_direction_readout']))
+            else:
+                self.projection=load_projection(self.config['projection_config'],self.config['projection'])
+                self.mt=(PythonSpikingMT(self.ops,self.projection,width,height,SpikeConfig(**self.config['spiking']),
                                      spatial_config=SpatialConfig(**self.config['mt_spatial']),
-                                     competition_config=CompetitionConfig(**self.config['mt_competition']))
+                                     competition_config=CompetitionConfig(**self.config['mt_competition']),
+                                     readout_radius=self.config['mt_readout_radius'])
                      if self.config['mt_backend']=='python_spiking' else
-                     DirectionMT(self.ops,self.projection,width,height,self.config['mt_radius']))
+                         DirectionMT(self.ops,self.projection,width,height,self.config['mt_radius']))
         if isinstance(self.intrinsics,str):
             self.intrinsics=json.loads(Path(self.intrinsics).read_text(encoding='utf-8'))
         if layers['mstd']:
@@ -165,6 +204,18 @@ class VisionModel:
                                  config=DynamicsConfig(**self.config['mstd_dynamics']),
                                  validity_config=ValidityConfig(**self.config['mstd_validity']),
                                  readout_config=ReadoutConfig(**self.config['mstd_readout']))
+        self.heading_weighting=(ReliabilityHeadingWeighting(self.ops,width,height,self.mt.gate,
+                                self.config['mt_direction_readout']['gate_sha256'],
+                                HeadingWeightingConfig(**self.config['heading_weighting']),
+                                self.config['mt_direction_readout']['model_sha256'])
+                                if self.config['heading_weighting']['enabled'] else None)
+        if self.heading_weighting and self.heading_weighting.corrected:
+            if self.config['mt_direction_readout']['mode']!='constraint_residual' or self.config['mt_direction_readout']['motion_gate_enabled'] or self.config['mt_direction_readout']['rescue_enabled']:
+                raise ValueError('corrected reliability requires frozen corrected direction and hard gate/rescue disabled')
+        self.heading_feedback = (HeadingFeedback(self.ops, self.mstd, self.mt.units,
+                                 self.config['spiking']['dt_ms'],
+                                 HeadingFeedbackConfig(**self.config['heading_feedback']))
+                                 if self.config['heading_feedback']['enabled'] else None)
         self.feedback_controller=None
         self.spike_observer=None
         self.feedback_delay=(DelayLine(self.ops,(4,8,height,width),self.config['spiking']['feedback_delay_ticks'])
@@ -176,6 +227,9 @@ class VisionModel:
         if self.mstd:self.mstd.reset()
         if self.mt and hasattr(self.mt,'reset'):self.mt.reset()
         if self.feedback_delay:self.feedback_delay.reset()
+        if self.heading_feedback:self.heading_feedback.reset()
+        if self.heading_weighting:self.heading_weighting.reset()
+        self.feedback_state = None
         self.ticks=0
         self.last_timestamp=None
         self.frames=0
@@ -208,6 +262,9 @@ class VisionModel:
         if self.mt.competition:
             totals['competition'] = op.zeros(self.mt.shape)
         mst=None
+        capture_feedback = self.heading_feedback is not None and self.config['monitors']['heading_feedback']
+        feedback_rows = []
+        first_tick = self.ticks
         for i in range(count):
             arriving=self.feedback_delay.read()
             spikes=self.mt.tick(arriving)
@@ -238,6 +295,10 @@ class VisionModel:
                             if (tuple(value.shape)!=self.mt.shape or not finite(op,value)
                                 or (j>=2 and not bool((value>=0).all()))):raise ValueError('invalid feedback current/event')
                             outgoing[j]=value
+            if self.heading_feedback:
+                outgoing[2] += self.heading_feedback.step(mt)
+                if capture_feedback:
+                    feedback_rows.append(self.heading_feedback.tick_diagnostics(arriving[2], self.mt.feedback_ge.g))
             self.feedback_delay.write(outgoing)
             for k in totals:totals[k]+=spikes[k]
             if self.spike_observer:self.spike_observer(self.ticks,end,{k:op.copy(v) for k,v in spikes.items()})
@@ -248,9 +309,15 @@ class VisionModel:
             result.update(competition_rates=totals['competition']/self.interval,
                           competition_counts=totals['competition'])
         if self.config['monitors']['neural_state']:result.update(self.mt.diagnostics())
+        if capture_feedback:
+            feedback = self.heading_feedback.state
+            self.feedback_state = {key:op.copy(feedback[key]) for key in ('weights','support','generated')}
+            self.feedback_state.update(arrived=op.copy(arriving[2]), conductance=op.copy(self.mt.feedback_ge.g),
+                                       ticks=op.stack(feedback_rows), first_tick=first_tick,
+                                       timestamps_s=[timestamp_s+(i+1)*dt for i in range(count)])
         return result,mst
 
-    def step(self,value,timestamp_s):
+    def step(self,value,timestamp_s,image_for_weighting=None):
         if not isfinite(timestamp_s) or timestamp_s<0:raise ValueError('invalid timestamp')
         if self.last_timestamp is not None and abs(timestamp_s-self.last_timestamp-self.interval)>max(1e-9,self.interval*1e-6):
             raise ValueError('fixed frame cadence required')
@@ -263,12 +330,28 @@ class VisionModel:
                 validation=self.ops.validation_scope() if self.ops.torch and self.ops.device.startswith('cuda') else nullcontext()
                 with validation:mt,mst=self._spiking_frame(raw,timestamp_s)
             else:
-                mt=self.mt.step(raw) if self.mt else None
-                mst=self.mstd.step(mt,self.interval) if self.mstd else None
+                if self.mt and getattr(self.mt,'rescue',None):
+                    mt=self.mt.step(raw,image=value if self.v1 else image_for_weighting)
+                else:mt=self.mt.step(raw) if self.mt else None
+                weighting_state=None
+                if self.heading_weighting:
+                    mst_input,weighting_state=self.heading_weighting.apply(mt,raw,value if self.v1 else image_for_weighting)
+                else:mst_input=mt
+                mst=self.mstd.step(mst_input,self.interval) if self.mstd else None
+                if mst is not None and self.config['mt_backend']=='learned_continuous':
+                    from .readout import heading_readout
+                    candidate=heading_readout(mst['activity'],self.mstd.centers,self.mstd.spec,
+                                              mst['winner_index'],True,self.mstd.readout_config)
+                    mst['candidate_alpha_x_deg']=candidate['alpha_x_deg']
+                    mst['candidate_alpha_y_deg']=candidate['alpha_y_deg']
         self.frames+=1
         self.last_timestamp=timestamp_s
-        return {'timestamp_s':timestamp_s,'available_timestamp_s':timestamp_s+self.interval,
-                'v1':raw,'mt':mt,'mstd':mst}
+        state = {'timestamp_s':timestamp_s,'available_timestamp_s':timestamp_s+self.interval,
+                 'v1':raw,'mt':mt,'mstd':mst}
+        if self.feedback_state is not None:
+            state['heading_feedback'] = self.feedback_state
+        if self.heading_weighting:state['heading_weighting']=weighting_state
+        return state
 
     def description(self):
         return {'layers':self.config['layers'],'backend':self.ops.backend,'device':self.ops.device,
@@ -279,8 +362,17 @@ class VisionModel:
                              if self.ops.torch and self.ops.device.startswith('cuda') else None,
                              'neural_dtype':'float32'},
                 'mt_backend':self.config['mt_backend'],
+                'mt_direction_readout':self.mt.description() if self.config['mt_backend']=='learned_continuous' else None,
+                'heading_weighting':self.heading_weighting.description() if self.heading_weighting else {'enabled':False},
                 'mt_spatial':self.config['mt_spatial'],
+                'mt_readout_radius':self.config['mt_readout_radius'],
                 'mt_competition':self.config['mt_competition'],
+                'heading_feedback':{**self.config['heading_feedback'],
+                    'delay_ticks':self.config['spiking']['feedback_delay_ticks'],
+                    'target':'MT-E fast excitatory conductance',
+                    'source':'supported continuous MSTd population activity',
+                    'generation_time':'tick end, after MSTd update',
+                    'increment_units':'effective conductance increment per neural tick'},
                 'mt_competition_neuron':(dict(COMPETITION_NEURON_PARAMETERS) if self.mt and
                                        getattr(self.mt,'competition',None) else None),
                 'mstd_validity':self.config['mstd_validity'],

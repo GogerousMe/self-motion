@@ -1,0 +1,51 @@
+{
+  "schema": "mstd-time-interface-acceptance-v1",
+  "frame_ms": 104,
+  "frames_per_condition": 100,
+  "warmup_frames": 20,
+  "center_delay_frames": 4,
+  "score_all_candidates_including_fallback": true,
+  "current_is_primary": true,
+  "short_window_frames": 8,
+  "short_windows": "[event.start,event.start+7] and [event.end,event.end+7], inclusive, no GT alignment search",
+  "whole": {
+    "mae_max_deg": 2,
+    "p95_max_deg": 5,
+    "minimum_valid_fraction": 0.95
+  },
+  "short": {
+    "mae_max_deg": 3,
+    "minimum_valid_fraction": 0.875
+  },
+  "spikes": {
+    "error_line_deg": 5,
+    "maximum_error_deg": 6,
+    "maximum_consecutive_over_line": 2
+  },
+  "recovery": {
+    "error_line_deg": 2,
+    "consecutive_valid_frames": 3,
+    "maximum_delay_frames": 8,
+    "origin": "end_frame of ramp; first run of 3 valid current-error<=2; no recovery is failure",
+    "paired_allowance_frames": 1
+  },
+  "no_translation": {
+    "maximum_false_publications_all": 0
+  },
+  "steady_noninferiority": {
+    "maximum_mae_increase_deg": 0.2,
+    "maximum_valid_fraction_drop": 0.025
+  },
+  "rotation_observer": {
+    "mae_max_deg_s": 0.2,
+    "p95_max_deg_s": 0.5,
+    "minimum_valid_fraction": 0.95,
+    "nonzero_sign_correct_fraction_min": 0.95
+  },
+  "criteria_scope": "Every moving case center and current whole metrics, both short-window timelines, spikes center/current; recovery primary current. All gates must pass, not average across cases.",
+  "missing_policy": "No GT/zero fill. Invalid rotation reverts original MT. Invalid heading counts against coverage and recovery. Candidate errors still scored. Empty windows are errors.",
+  "candidate": "time_aware_rotation_v02; local-rate integrals projected on c->c-1 and c->c+1, matching symmetric image motion",
+  "reference": "frozen rotation_constrained_mt_v02 median plus forward displacement",
+  "acceptance_status": "predeclared; no new capture yet",
+  "paired_dynamic_current_mae_ratio_max": 0.85
+}

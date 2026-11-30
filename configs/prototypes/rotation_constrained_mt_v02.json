@@ -1,0 +1,17 @@
+{
+  "schema": "rotation-constrained-mt-offline-v2",
+  "frame_ms": 104,
+  "mt_center_delay_frames": 4,
+  "observer_delay_from_output_frames": 2,
+  "minimum_rotation_deg_s": 0.3,
+  "sensitivity_multiplier": 0.5,
+  "minimum_scale_weight_fraction": 0.5,
+  "minimum_pixel_flow": 0.05,
+  "rotation_dominant_residual_ratio": 0.2,
+  "flow_fb_absolute_px": 1.0,
+  "flow_fb_relative": 0.05,
+  "notes": "v02 explicit causal5-endpoint median estimate/sensitivity for short near-steady yaw, at most2-frame measured-observation gap; no zero/GT fill. Adds rotation-only image-model protection. No original thresholds/MT/MSTd changes. Extra history lag must be reported; six cases are development regressions.",
+  "history_frames": 5,
+  "history_min_valid": 3,
+  "maximum_prediction_gap_frames": 2
+}

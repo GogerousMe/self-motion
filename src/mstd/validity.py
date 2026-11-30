@@ -29,6 +29,16 @@ class ValidityConfig:
             raise ValueError('local_evidence_threshold must be positive')
 
 
+def geometry_checks(config, dynamics, evidence, selected, uniform_score, active_fraction):
+    """Elementwise checks shared by scalar readout and device-side feedback."""
+    return {
+        'evidence': evidence >= dynamics.min_evidence,
+        'active_fraction': active_fraction >= config.min_active_fraction,
+        'template_score': selected >= config.min_template_score,
+        'geometry_excess': selected - uniform_score >= config.min_geometry_excess,
+    }
+
+
 def decide_validity(config, dynamics, evidence, margin, scores, winner,
                     uniform_score=None, active_fraction=None):
     """Shared scalar decision, used by list, NumPy, torch and saved-state checks.
@@ -45,12 +55,7 @@ instantaneous best candidate. Ratios are dimensionless, not probabilities.
         raise ValueError('finite geometric validity inputs required')
     selected = float(scores[winner])
     excess = selected - uniform_score
-    checks = {
-        'evidence': evidence >= dynamics.min_evidence,
-        'active_fraction': active_fraction >= config.min_active_fraction,
-        'template_score': selected >= config.min_template_score,
-        'geometry_excess': excess >= config.min_geometry_excess,
-    }
+    checks = geometry_checks(config, dynamics, evidence, selected, uniform_score, active_fraction)
     detail.update(winner_template_score=selected, max_template_score=float(max(scores)),
                   uniform_score=float(uniform_score), geometry_excess=float(excess),
                   active_fraction=float(active_fraction),

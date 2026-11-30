@@ -1,0 +1,16 @@
+{
+  "schema": "mstd-artifact-v1",
+  "id": "kitti_residual_v01",
+  "kind": "configuration",
+  "status": "completed",
+  "parent_run_ids": [
+    "20261123_231612__constraint_residual_fit__py_rate_cpu__r01",
+    "20261123_235252__residual_heading_80x80_f000040__py_rate_cpu__r01"
+  ],
+  "stimulus_ids": [],
+  "input_paths": [
+    "experiments/validation/20261123_235252__residual_heading_80x80_f000040__py_rate_cpu__r01"
+  ],
+  "input_sha256": "356b05c12be3c428ec545ffc18a83239d39182ef33fbc7a44e90a312a27c0fe7",
+  "notes": "Portable exact frozen candidate, motion gate and effective MSTd reference. KITTI camera intrinsics replace synthetic intrinsics at runtime; all thresholds frozen."
+}

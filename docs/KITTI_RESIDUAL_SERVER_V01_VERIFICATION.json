@@ -1,0 +1,12 @@
+{
+  "preflight_cases_checked": 5,
+  "unit_tests_passed": 2,
+  "complete_kitti_cpu_smoke_frames": 4,
+  "record_v1_checked": true,
+  "frozen_reference_frame30_max_delta": 0.0,
+  "cuda_run_locally_verified": false,
+  "smoke_not_accuracy_evaluation": true,
+  "final_tests_passed": 4,
+  "source_hashes_checked": 52,
+  "entry_sha256": "536f7515638439bdee1178d0df3c7135a4b83b753ac847defeab7e60088f8dcd"
+}

@@ -1,0 +1,384 @@
+{
+  "schema": "mstd-residual-entry-transfer-v1",
+  "created_at": "2026-11-24T00:51:12.703184+08:00",
+  "project_root": "code",
+  "copy_policy": "Merge source files and complete selected stimulus folders; no ZIP, environment, cache or old experiments required; do not delete server data.",
+  "source_files": [
+    {
+      "path": "src/mstd/__init__.py",
+      "bytes": 75,
+      "sha256": "4e5cfdd1859b5cd616e94c29b6c62e588bcc21114f66fce1c4ac86b5ab4e2fb1"
+    },
+    {
+      "path": "src/mstd/__main__.py",
+      "bytes": 30,
+      "sha256": "6d8b7d7846a845059d7a3107143f11131f63c5511d669b44085b15ec5e3d2279"
+    },
+    {
+      "path": "src/mstd/calibration.py",
+      "bytes": 12091,
+      "sha256": "b2dbaff9d24956de43ef528872468db9e6467e67738f0a644b923dbfa3818431"
+    },
+    {
+      "path": "src/mstd/carlsim.py",
+      "bytes": 4382,
+      "sha256": "c535fbf88ef42b1a032e56b25641ce49d33e0eebcb917ae76e44eace383dff51"
+    },
+    {
+      "path": "src/mstd/cli.py",
+      "bytes": 10217,
+      "sha256": "f2c590846970049ad6c1af883273c04c905f9208d5e71dccd2d1b017ab21fa8e"
+    },
+    {
+      "path": "src/mstd/constraint_direction_readout.py",
+      "bytes": 5994,
+      "sha256": "5cb97b525b55c7995a4325f9b65cc9194795f500a53b1a5915138212c25ef918"
+    },
+    {
+      "path": "src/mstd/data.py",
+      "bytes": 2253,
+      "sha256": "3d4d9310f4ba28b088c1508d873d04f8dd8f86694d96c65b8a2b2e9a7fcd6d73"
+    },
+    {
+      "path": "src/mstd/direction_field_audit.py",
+      "bytes": 6135,
+      "sha256": "18c14e7d5b284928901ebc7f7c148acfa1bf9c5dfa3ff761c488347769a19e42"
+    },
+    {
+      "path": "src/mstd/direction_reliability.py",
+      "bytes": 2855,
+      "sha256": "4d17700a6d554f7fc233dc3ecf0bfcc7f14b0ed14492af0637d88ac6987562f3"
+    },
+    {
+      "path": "src/mstd/egomotion_truth.py",
+      "bytes": 2314,
+      "sha256": "18ff1ec97b5c2fc419e726af76518a7abd35b9a059f7588919db936642fe9aa3"
+    },
+    {
+      "path": "src/mstd/execution.py",
+      "bytes": 961,
+      "sha256": "6216f963f802a6a4abf0ede9643108cd7ecd3180ea8f799e02e48b544544e667"
+    },
+    {
+      "path": "src/mstd/heading_feedback.py",
+      "bytes": 7678,
+      "sha256": "f6b76a3acc3774e9a6ad3a19a02d009fab313f334165478a00303b65cd041bb4"
+    },
+    {
+      "path": "src/mstd/image_sequence.py",
+      "bytes": 8136,
+      "sha256": "a9d5875265cfdacf35850807457074132caff8787c21c96f3cbf71a2b828ae1e"
+    },
+    {
+      "path": "src/mstd/io.py",
+      "bytes": 3998,
+      "sha256": "a8885876aeda981628ed11418b151cba129bdc1442476c41529885fac5b7e805"
+    },
+    {
+      "path": "src/mstd/learned_mt.py",
+      "bytes": 6043,
+      "sha256": "c7aeb1829e3c5100c10a152a4f1e9b3eda6853f62a41b5b6b8d5aea08c60bc41"
+    },
+    {
+      "path": "src/mstd/learned_readout.py",
+      "bytes": 5927,
+      "sha256": "29e68ec5350948a6f95e7e584bbf2e0bbf7756687875c9437818eb8622fef13e"
+    },
+    {
+      "path": "src/mstd/local_structure_readout.py",
+      "bytes": 1615,
+      "sha256": "281c343cbc1d0b09ef5f8d006db9f095c7c768b79dc560b8e6b4b425c08509de"
+    },
+    {
+      "path": "src/mstd/localization.py",
+      "bytes": 6944,
+      "sha256": "390e4da9eefcbb6fc42de284ec947bde5c1c569829d06c3e46aad3a70082c72f"
+    },
+    {
+      "path": "src/mstd/mirror_controls.py",
+      "bytes": 1875,
+      "sha256": "2169a62f5535b3bce537d503dd7c14cfcc0346ae08e1e1b0682c3574d8a60f98"
+    },
+    {
+      "path": "src/mstd/model.py",
+      "bytes": 22982,
+      "sha256": "90fc1f5a13e55e1538788582d1a674cbb1a3a822a1927c61ff2ea4385d8645a3"
+    },
+    {
+      "path": "src/mstd/monitors.py",
+      "bytes": 16394,
+      "sha256": "b2b7796fdea76f93a5b4ceb61a528bd277db3ea9dc396e622cf733b2a2e46a4f"
+    },
+    {
+      "path": "src/mstd/motion_validity.py",
+      "bytes": 12671,
+      "sha256": "bd076bfd76e50cd250e49d7b3e9cb8cf5ce4e5bfbf73182919618595a67abe58"
+    },
+    {
+      "path": "src/mstd/mstd.py",
+      "bytes": 4879,
+      "sha256": "31ae5bda4c5e2fcfb4797c5d0f5520e203c8c42b92586266413f420fcaab094c"
+    },
+    {
+      "path": "src/mstd/mstd_weighting.py",
+      "bytes": 1500,
+      "sha256": "014964009b04232623e5e9dfb6b9567f2bbeace5f5a622562cdb889a050c5393"
+    },
+    {
+      "path": "src/mstd/mt.py",
+      "bytes": 2481,
+      "sha256": "c5b3fdd9ea248a4e6e6edb89233381b996b569d8b07117406a5be71527ae8b95"
+    },
+    {
+      "path": "src/mstd/mt_circuit.py",
+      "bytes": 8732,
+      "sha256": "b721c338105929cff34b267fde2dd8d835f3576e4104da6c57775f98c635eebd"
+    },
+    {
+      "path": "src/mstd/mt_wta.py",
+      "bytes": 3673,
+      "sha256": "8a9b1e810ada601a99592a6bc49095ad42275537987afdb4c3f9e5237ccf3447"
+    },
+    {
+      "path": "src/mstd/multiscale_direction_candidate.py",
+      "bytes": 1477,
+      "sha256": "bdbba4b7eb7cc89ee28970a6f9c7a75bed932b22e764f6fb5b13266360c9c570"
+    },
+    {
+      "path": "src/mstd/neural.py",
+      "bytes": 6891,
+      "sha256": "6eb23b16f8205adc67dcb492fb0a5c28d4fca58310df909d04eefca4cf06ec9d"
+    },
+    {
+      "path": "src/mstd/project_paths.py",
+      "bytes": 2227,
+      "sha256": "df0e3e88fddf495b23d1076468247add754e8a3e6ab6cdc48d6ccc820bb7bc44"
+    },
+    {
+      "path": "src/mstd/projection.py",
+      "bytes": 4550,
+      "sha256": "9a7d81b467415be0f5bd21f87524d411bfcb3b745bdbec8c56c51e9df408fdef"
+    },
+    {
+      "path": "src/mstd/readout.py",
+      "bytes": 3434,
+      "sha256": "700158c7a6847d771ee01d1f94fc2e638e1da7d25d01243511885cfc391430c9"
+    },
+    {
+      "path": "src/mstd/readout_calibration.py",
+      "bytes": 12194,
+      "sha256": "b78d4ab38b537f9466ff30044673a12683612aef631f1fc58d08e669398e20ff"
+    },
+    {
+      "path": "src/mstd/readout_pooling.py",
+      "bytes": 1011,
+      "sha256": "6b528802b4d67605fba54e96489eee5d5905697faa1fc1af5abb669d3b1f979e"
+    },
+    {
+      "path": "src/mstd/reliability_replay.py",
+      "bytes": 2319,
+      "sha256": "3c0efd06461d4b7ba386f8bde3e6688a912a00e93e9e4dbe603d29b876e5aebd"
+    },
+    {
+      "path": "src/mstd/reliability_scenes.py",
+      "bytes": 4480,
+      "sha256": "dae04d3fafc62bd0b689a41f604e77e9bc585e948d258d54babf81157915149b"
+    },
+    {
+      "path": "src/mstd/selfmotion.py",
+      "bytes": 11598,
+      "sha256": "b46131dc0acd00e135bd81507e3e80bfc22fc86ce6a1a341cbfc9ee379be5dcf"
+    },
+    {
+      "path": "src/mstd/simulation.py",
+      "bytes": 5797,
+      "sha256": "e33f72e4963cd59bdef6a072037e5260748c54db0106282de57528d069f7d74e"
+    },
+    {
+      "path": "src/mstd/spatial_direction_readout.py",
+      "bytes": 4675,
+      "sha256": "e00eec1583a6ff813bbe3929a22a5c21fac81b7097cb87d8a722b162062bdcbe"
+    },
+    {
+      "path": "src/mstd/spatial_relation_readout.py",
+      "bytes": 1699,
+      "sha256": "7508d1f16a866a2bfc0199dc8450efdc05cf0d37c5b6781fb8bab96dab6e93eb"
+    },
+    {
+      "path": "src/mstd/spiking.py",
+      "bytes": 10075,
+      "sha256": "7f0825ee5c86b44fb776e8a30e93c8fce16de10e8c5bca2a9f08ec150bd38228"
+    },
+    {
+      "path": "src/mstd/spiking_mt.py",
+      "bytes": 8840,
+      "sha256": "a2776a038a08b1949106539d77825a22946e77fb233f850b987292cf775d3291"
+    },
+    {
+      "path": "src/mstd/synthetic.py",
+      "bytes": 918,
+      "sha256": "c6f96e4eeaf27c35f5beaf23d12756f7e9c140e8bec7d99760b9d48332802fda"
+    },
+    {
+      "path": "src/mstd/temporal.py",
+      "bytes": 4149,
+      "sha256": "2eca972cbb6f43aec6ca9258760e00aff9a84dd8b1cb7c512a875b751547a407"
+    },
+    {
+      "path": "src/mstd/tensor_pipeline.py",
+      "bytes": 7980,
+      "sha256": "a37191a31276e97b0a779af94bc1eb4bc84ca71e4b2e8d9b0901d75b4fb96f79"
+    },
+    {
+      "path": "src/mstd/v1.py",
+      "bytes": 13148,
+      "sha256": "2f846fa70d89bd961bbbaa5661ce7297df576f96c8c4ed9fa8d131d9aed05de1"
+    },
+    {
+      "path": "src/mstd/v1_cli.py",
+      "bytes": 4488,
+      "sha256": "f68865b56d1324ee15f92aaea2c9cb97421f6f614d3f82a55f1569d3e1dc1f67"
+    },
+    {
+      "path": "src/mstd/v1_recording.py",
+      "bytes": 6742,
+      "sha256": "87ceb097b0eaa04bca1d9831caa59e13c271f749421d845e0447cf5fc7941d8c"
+    },
+    {
+      "path": "src/mstd/v1_tensor_probe.py",
+      "bytes": 5251,
+      "sha256": "e05dd0e8c378b3e29229854906a2ef53f4cd5bc8f4007477c685e2e79a5cef60"
+    },
+    {
+      "path": "src/mstd/v1_workflow.py",
+      "bytes": 14399,
+      "sha256": "da747b59d1cd1b1a55b2cc4527dfaa70f9df32b94742a1b55bcabd1263ed9c5b"
+    },
+    {
+      "path": "src/mstd/validity.py",
+      "bytes": 3061,
+      "sha256": "4f3012b6feeb1fb23e46f7678f7f13e5238c5bdf89ed9bb22fba0746609556bc"
+    },
+    {
+      "path": "tools/run_residual_entry_controls.py",
+      "bytes": 13986,
+      "sha256": "ae738cae9dfe74859c5011889cd17d0b5f6c4a7d1c2ac10082f143f6b6ff1b09"
+    },
+    {
+      "path": "tools/analyze_residual_entry.py",
+      "bytes": 7634,
+      "sha256": "627dad491d3b17287fb0ebb9b1de623212706eea56d3fb164c220d1a91af9b28"
+    },
+    {
+      "path": "tools/run_mt_spatial_controls.py",
+      "bytes": 17776,
+      "sha256": "0f1ea22115bb655256a81148c1f1ae055f51a74cfe048fbdd840926c817cf047"
+    },
+    {
+      "path": "configs/model_constraint_residual_v01.json",
+      "bytes": 1410,
+      "sha256": "065ca216d14f4831e389334a29747aad6ccc475a52eeac115e0c1ff21129662c"
+    },
+    {
+      "path": "configs/residual_heading_controls_v01.json",
+      "bytes": 6637,
+      "sha256": "a9f13a1fce6535e712f3bff001e9465f452eeb655793c65ff379f147376fe1c7"
+    },
+    {
+      "path": "tests/test_learned_mt_entry.py",
+      "bytes": 7719,
+      "sha256": "4c2aec122e285bbe3c50430bb7e49d9b72d3503e2f38be7f4d7e4413c1794633"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 591,
+      "sha256": "2b3212ee711673196be80f8c418cf44c57b501bd77e0f05e68611a04bf96394e"
+    },
+    {
+      "path": "docs/RESIDUAL_NORMAL_ENTRY_V01.md",
+      "bytes": 10003,
+      "sha256": "0d0d9f3a4f3bccff3052f639308de57ee302f9e61b4edc1574456c5ea025643e"
+    },
+    {
+      "path": "configs/readouts/constraint_residual_v01.json",
+      "bytes": 975744,
+      "sha256": "356b05c12be3c428ec545ffc18a83239d39182ef33fbc7a44e90a312a27c0fe7"
+    },
+    {
+      "path": "configs/readouts/motion_gate_v01.json",
+      "bytes": 655309,
+      "sha256": "98b18322b188680a8da1c2d7a9cba7469098d9b0964324bdec123bafc266e71f"
+    },
+    {
+      "path": "configs/readouts/provenance_v01.json",
+      "bytes": 463,
+      "sha256": "ff25fe54277e0713aa6ed6c2cc0c00edbaac1950090effcda4ef7c3258af95d1"
+    }
+  ],
+  "stimuli": [
+    {
+      "case": "kitti04_160",
+      "path": "input/stimuli/natural/kitti/kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01/kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01.dat",
+      "sha256": "438677c3359420dfd6fb2d39bf24c73579203f9785d146244dfbe410e4952437",
+      "copy_whole_directory": "input/stimuli/natural/kitti/kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01",
+      "truth_path": "input/stimuli/natural/kitti/kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01/kitti04_f000153_f000232__160x48__f000080__dt104ms__gray_resize__v01.truth.jsonl",
+      "truth_sha256": "c306f844749883cbd200c97275673ab09cb2bba7437e3c42837bf11141f90426"
+    },
+    {
+      "case": "kitti04_320",
+      "path": "input/stimuli/natural/kitti/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01.dat",
+      "sha256": "bd4ff51c6858cb5581a334a026d10fd943e82b92af1b3977c5b21ac98be0dfbc",
+      "copy_whole_directory": "input/stimuli/natural/kitti/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01",
+      "truth_path": "input/stimuli/natural/kitti/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01/kitti04_f000153_f000232__320x96__f000080__dt104ms__gray_resize__v01.truth.jsonl",
+      "truth_sha256": "0786cf41ae6860ba007e7bc698679f9ffd6e7769242608b759d8a3e590682819"
+    },
+    {
+      "case": "kitti01_160",
+      "path": "input/stimuli/natural/kitti/kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01/kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01.dat",
+      "sha256": "26796b6ecb6a52940319ce3da3bb304bedfc7a31a0b42a70f401366e17a162a5",
+      "copy_whole_directory": "input/stimuli/natural/kitti/kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01",
+      "truth_path": "input/stimuli/natural/kitti/kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01/kitti01_f000665_f000744__160x48__f000080__dt104ms__gray_resize__v01.truth.jsonl",
+      "truth_sha256": "84e87d0805a73e8d03fde55b30bfd37884930549ea3e7d2a387b1381b35c94d1"
+    },
+    {
+      "case": "kitti08_160",
+      "path": "input/stimuli/natural/kitti/kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01/kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01.dat",
+      "sha256": "aa04f91d881990242ca09557fb16af8661fabfa94559dbe85bfe3e057e958516",
+      "copy_whole_directory": "input/stimuli/natural/kitti/kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01",
+      "truth_path": "input/stimuli/natural/kitti/kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01/kitti08_f002681_f002760__160x48__f000080__dt104ms__gray_resize__v01.truth.jsonl",
+      "truth_sha256": "9603f1097cdb97316c8b1331dcd6e60127a79331f412772256536a621a47bf6e"
+    },
+    {
+      "case": "kitti04_static",
+      "path": "input/stimuli/natural/kitti/kitti04_f000193_repeat__160x48__f000080__dt104ms__gray_static__v01/kitti04_f000193_repeat__160x48__f000080__dt104ms__gray_static__v01.dat",
+      "sha256": "2a0a4c14b2fc51a77fea57280f9358aef35bc49b196b5ef204cf9d54356416ac",
+      "copy_whole_directory": "input/stimuli/natural/kitti/kitti04_f000193_repeat__160x48__f000080__dt104ms__gray_static__v01",
+      "truth_path": null,
+      "truth_sha256": null
+    },
+    {
+      "case": "ground_original",
+      "path": "input/stimuli/selfmotion/direction_spectrum_controls__80x80__f000040__dt50ms__v01__t20261123_185218/c0082_reproduction.dat",
+      "sha256": "bf2c0c61d1e8993491a4c4f524afe025ea03b17c1a19a9d5ee6663546f2304c5",
+      "copy_whole_directory": "input/stimuli/selfmotion/direction_spectrum_controls__80x80__f000040__dt50ms__v01__t20261123_185218",
+      "truth_path": null,
+      "truth_sha256": null
+    },
+    {
+      "case": "ground_hard",
+      "path": "input/stimuli/selfmotion/vote_moment_readout_eval__80x80__f000040__dt50ms__v01__t20261123_205435/c0022_holdout.dat",
+      "sha256": "cdea06263c6b7193f14eeb9874d53865dc4addceb2854bb72086bd74f54a17ad",
+      "copy_whole_directory": "input/stimuli/selfmotion/vote_moment_readout_eval__80x80__f000040__dt50ms__v01__t20261123_205435",
+      "truth_path": null,
+      "truth_sha256": null
+    },
+    {
+      "case": "ground_static",
+      "path": "input/stimuli/selfmotion/constraint_residual_screen__80x80__f000040__dt50ms__v01__t20261123_232105/c0063_holdout.dat",
+      "sha256": "15e6865ba09b696c13199bcf3ebc199dae8f38ea0ee95a5f17d218821e6b945e",
+      "copy_whole_directory": "input/stimuli/selfmotion/constraint_residual_screen__80x80__f000040__dt50ms__v01__t20261123_232105",
+      "truth_path": null,
+      "truth_sha256": null
+    }
+  ]
+}

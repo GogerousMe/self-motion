@@ -1,0 +1,12 @@
+{
+  "schema": "time-aware-rotation-interface-v3-development",
+  "frame_ms": 104,
+  "observation_window_frames": 4,
+  "history_endpoints": 5,
+  "minimum_observations": 3,
+  "maximum_extrapolation_frames": 1,
+  "rate_residual_floor_deg_s": 0.1,
+  "robust_iterations": 5,
+  "slope_significance_multiplier": 2.5,
+  "notes": "Development only. Existing fit significance unchanged. Confirm steady only if the slope upper proxy times median-to-target offset <= existing rate floor. Ambiguity is unavailable, never implicitly steady. Changing: align observations to target then median. Existing interval integration and publication gates unchanged. Not calibrated probability."
+}

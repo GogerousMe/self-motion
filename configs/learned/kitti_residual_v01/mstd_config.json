@@ -1,0 +1,29 @@
+{
+  "intrinsics": {
+    "fx_px": 40.00000000000001,
+    "fy_px": 40.00000000000001,
+    "cx_px": 39.5,
+    "cy_px": 39.5
+  },
+  "mstd_template_count": 9,
+  "mstd_dynamics": {
+    "tau_s": 0.08,
+    "max_step_s": 0.001,
+    "gain": 2.0,
+    "recurrent_gain": 0.5,
+    "inhibition": 1.0,
+    "min_evidence": 0.02,
+    "min_margin": 0.001
+  },
+  "mstd_validity": {
+    "mode": "geometry_support",
+    "min_template_score": 0.2,
+    "min_geometry_excess": 0.1,
+    "local_evidence_threshold": 0.02,
+    "min_active_fraction": 0.25
+  },
+  "mstd_readout": {
+    "mode": "local_quadratic",
+    "curvature_epsilon": 1e-12
+  }
+}
