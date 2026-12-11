@@ -94,3 +94,14 @@
 /tools/time_interface_acceptance.py -text
 /tools/validate_airsim_capture.py -text
 /configs/prototypes/time_interface_freeze_v01.json -text
+
+# Standalone relative-yaw freeze: preserve exact bytes.
+/src/mstd/relative_yaw.py -text
+/configs/prototypes/relative_yaw_acceptance_v01.json -text
+/configs/airsim/airsimnh_road090_relative_yaw_acceptance_v01.json -text
+/tools/relative_yaw_acceptance.py -text
+/tools/collect_airsim_relative_yaw_acceptance.py -text
+/tools/evaluate_relative_yaw_acceptance.py -text
+/tests/test_relative_yaw_interface.py -text
+/tests/test_relative_yaw_acceptance.py -text
+/configs/prototypes/relative_yaw_freeze_v01.json -text

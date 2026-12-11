@@ -1,0 +1,60 @@
+{
+  "schema": "mstd-relative-yaw-independent-acceptance-v1",
+  "frame_ms": 104,
+  "frames": 100,
+  "window_frames": 4,
+  "score_endpoints": [
+    20,
+    99
+  ],
+  "short_window": 8,
+  "whole": {
+    "rate_mae_max_deg_s": 0.2,
+    "rate_p95_max_deg_s": 0.5,
+    "valid_fraction_min": 0.95,
+    "sign_rate_line_deg_s": 0.3,
+    "sign_correct_min": 0.95
+  },
+  "short": {
+    "rate_mae_max_deg_s": 0.2,
+    "valid_fraction_min": 0.875
+  },
+  "recovery": {
+    "rate_error_max_deg_s": 0.2,
+    "consecutive_valid": 3,
+    "maximum_delay_frames": 8
+  },
+  "spikes": {
+    "rate_error_line_deg_s": 0.5,
+    "maximum_consecutive": 2,
+    "maximum_native_pixel_angle_error": 2
+  },
+  "zero_rotation": {
+    "rate_line_deg_s": 0.3,
+    "maximum_crossings_all_complete_windows": 0
+  },
+  "composition": {
+    "anchors": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "window_frames": 4,
+    "require_all_24_blocks_per_anchor": true,
+    "max_prefix_error_native_px": 1,
+    "max_final_error_native_px": 1,
+    "missing_policy": "A missing block makes that fixed-span composition unavailable and fails; no zero fill or gap bridging."
+  },
+  "rationale": {
+    "short_interval": "Rate limits retain pre-existing frozen observer criteria; angle limits are rate*0.416 seconds, not fitted to development results.",
+    "composition": "New engineering target: at most one native-image pixel of orientation reprojection error over each 9.984s yaw-only span, including prefixes. Use actual fx and atan(pixel_budget/fx); this is an experimental target, not a validated SLAM requirement.",
+    "scope": "All conditions and phases must pass. Some requirements are deliberately stricter than old observer checks; no promise that current baseline passes."
+  },
+  "inference": {
+    "observer": "image_relative_yaw_v03_direct",
+    "GT": false,
+    "neural_model": false
+  },
+  "status": "predeclared before new capture; development data excluded"
+}

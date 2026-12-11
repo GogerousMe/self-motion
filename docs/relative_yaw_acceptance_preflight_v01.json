@@ -1,0 +1,17 @@
+{
+  "stage": "relative_yaw_independent_acceptance",
+  "cases": 11,
+  "total_frames": 1100,
+  "frame_ms": 104,
+  "resolution": [
+    640,
+    192
+  ],
+  "new_frozen_files": 99,
+  "old_frozen_files_verified": 88,
+  "tests": 11,
+  "collection_performed": false,
+  "neural_model_required": false,
+  "server_connection_verified": false,
+  "old_capture_rejection_verified": true
+}

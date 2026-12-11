@@ -1,0 +1,19 @@
+{
+  "schema": "mstd-neural-yaw-analytic-repair-v1",
+  "status": "development_only",
+  "geometry": {"width": 160, "height": 48, "fx_px": 92.02946662902832, "fy_px": 92.02946662902832, "cx_px": 79.5, "cy_px": 23.5},
+  "frame_interval_s": 0.104,
+  "quality_rule_source": "tools/prototypes/neural_yaw_reliability_filter_audit_v01.py:quality_weights",
+  "guard_settings_source": "experiments/validation/20261201_172805__neural_yaw_transition_guard__numpy_cpu__r01/frozen_guard_settings.json",
+  "guard_settings": {"min_energy": 0.1, "activity_jump": 0.6931471805599453, "pattern_change": 0.1},
+  "guard_hold_frames": 0,
+  "comparison_run": "20261203_191107__neural_yaw_physical_temporal_probe__numpy_cpu__r01",
+  "methods": ["base", "quality", "instant", "quality_instant"],
+  "primary_candidate": "quality_instant",
+  "minimum_relative_mae_improvement": 0.1,
+  "per_sequence_mae_regression_budget_deg_s": 0.02,
+  "coverage_regression_budget": 0.01,
+  "independent_acceptance": false,
+  "post_comparison_tuning": false,
+  "promotion_to_live_entry": false
+}

@@ -1,0 +1,321 @@
+{
+  "schema": "mstd-airsim-relative-yaw-acceptance-v1",
+  "id": "airsimnh_road090_relative_yaw_acceptance_v01",
+  "reference_config": "configs/airsim/airsimnh_road090_yaw1_v01.json",
+  "reference_config_sha256": "92fcb4da0df27432e882baab4e96e1df20091e21f421a5c154dfff95c8d0e7dc",
+  "protocol_path": "configs/prototypes/relative_yaw_acceptance_v01.json",
+  "freeze_path": "configs/prototypes/relative_yaw_freeze_v01.json",
+  "cases": [
+    {
+      "name": "static_h000",
+      "phase": "static",
+      "speed_mode": "zero",
+      "initial_heading_deg": 0,
+      "profile": "constant",
+      "yaw_rate_deg_s": 0
+    },
+    {
+      "name": "translation_hm011",
+      "phase": "translation",
+      "speed_mode": "road",
+      "initial_heading_deg": -11,
+      "profile": "constant",
+      "yaw_rate_deg_s": 0
+    },
+    {
+      "name": "translation_hp011",
+      "phase": "translation",
+      "speed_mode": "road",
+      "initial_heading_deg": 11,
+      "profile": "constant",
+      "yaw_rate_deg_s": 0
+    },
+    {
+      "name": "rotation_smooth_left",
+      "phase": "rotation",
+      "speed_mode": "zero",
+      "initial_heading_deg": 2,
+      "profile": "waveform",
+      "knots_frames": [
+        0,
+        22,
+        35,
+        47,
+        63,
+        77,
+        89,
+        99
+      ],
+      "rates_deg_s": [
+        0,
+        0,
+        -0.95,
+        -0.95,
+        0.95,
+        0.95,
+        0,
+        0
+      ],
+      "ramp_shape": "smoothstep",
+      "acceptance_events": [
+        {
+          "name": "start",
+          "start_frame": 22,
+          "end_frame": 35
+        },
+        {
+          "name": "reverse",
+          "start_frame": 47,
+          "end_frame": 63
+        },
+        {
+          "name": "stop",
+          "start_frame": 77,
+          "end_frame": 89
+        }
+      ]
+    },
+    {
+      "name": "rotation_linear_right",
+      "phase": "rotation",
+      "speed_mode": "zero",
+      "initial_heading_deg": -2,
+      "profile": "waveform",
+      "knots_frames": [
+        0,
+        26,
+        33,
+        49,
+        61,
+        76,
+        90,
+        99
+      ],
+      "rates_deg_s": [
+        0,
+        0,
+        1.7,
+        1.7,
+        -1.3,
+        -1.3,
+        0,
+        0
+      ],
+      "ramp_shape": "linear",
+      "acceptance_events": [
+        {
+          "name": "start",
+          "start_frame": 26,
+          "end_frame": 33
+        },
+        {
+          "name": "reverse",
+          "start_frame": 49,
+          "end_frame": 61
+        },
+        {
+          "name": "stop",
+          "start_frame": 76,
+          "end_frame": 90
+        }
+      ]
+    },
+    {
+      "name": "mixed_steady_left",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": 4,
+      "profile": "constant",
+      "yaw_rate_deg_s": -0.45
+    },
+    {
+      "name": "mixed_steady_right",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": -4,
+      "profile": "constant",
+      "yaw_rate_deg_s": 0.45
+    },
+    {
+      "name": "mixed_smooth_left",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": 5,
+      "profile": "waveform",
+      "knots_frames": [
+        0,
+        22,
+        35,
+        47,
+        63,
+        77,
+        89,
+        99
+      ],
+      "rates_deg_s": [
+        0,
+        0,
+        -0.95,
+        -0.95,
+        0.95,
+        0.95,
+        0,
+        0
+      ],
+      "ramp_shape": "smoothstep",
+      "acceptance_events": [
+        {
+          "name": "start",
+          "start_frame": 22,
+          "end_frame": 35
+        },
+        {
+          "name": "reverse",
+          "start_frame": 47,
+          "end_frame": 63
+        },
+        {
+          "name": "stop",
+          "start_frame": 77,
+          "end_frame": 89
+        }
+      ]
+    },
+    {
+      "name": "mixed_smooth_right",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": -5,
+      "profile": "waveform",
+      "knots_frames": [
+        0,
+        22,
+        35,
+        47,
+        63,
+        77,
+        89,
+        99
+      ],
+      "rates_deg_s": [
+        0,
+        0,
+        0.95,
+        0.95,
+        -0.95,
+        -0.95,
+        0,
+        0
+      ],
+      "ramp_shape": "smoothstep",
+      "acceptance_events": [
+        {
+          "name": "start",
+          "start_frame": 22,
+          "end_frame": 35
+        },
+        {
+          "name": "reverse",
+          "start_frame": 47,
+          "end_frame": 63
+        },
+        {
+          "name": "stop",
+          "start_frame": 77,
+          "end_frame": 89
+        }
+      ]
+    },
+    {
+      "name": "mixed_linear_left",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": 10,
+      "profile": "waveform",
+      "knots_frames": [
+        0,
+        26,
+        33,
+        49,
+        61,
+        76,
+        90,
+        99
+      ],
+      "rates_deg_s": [
+        0,
+        0,
+        -1.7,
+        -1.7,
+        1.3,
+        1.3,
+        0,
+        0
+      ],
+      "ramp_shape": "linear",
+      "acceptance_events": [
+        {
+          "name": "start",
+          "start_frame": 26,
+          "end_frame": 33
+        },
+        {
+          "name": "reverse",
+          "start_frame": 49,
+          "end_frame": 61
+        },
+        {
+          "name": "stop",
+          "start_frame": 76,
+          "end_frame": 90
+        }
+      ]
+    },
+    {
+      "name": "mixed_linear_right",
+      "phase": "translation_rotation",
+      "speed_mode": "road",
+      "initial_heading_deg": -10,
+      "profile": "waveform",
+      "knots_frames": [
+        0,
+        26,
+        33,
+        49,
+        61,
+        76,
+        90,
+        99
+      ],
+      "rates_deg_s": [
+        0,
+        0,
+        1.7,
+        1.7,
+        -1.3,
+        -1.3,
+        0,
+        0
+      ],
+      "ramp_shape": "linear",
+      "acceptance_events": [
+        {
+          "name": "start",
+          "start_frame": 26,
+          "end_frame": 33
+        },
+        {
+          "name": "reverse",
+          "start_frame": 49,
+          "end_frame": 61
+        },
+        {
+          "name": "stop",
+          "start_frame": 76,
+          "end_frame": 90
+        }
+      ]
+    }
+  ],
+  "notes": "New motion schedules/headings/rates, same reviewed road090 map and straight path. Native640x192; no DAT or neural recording required for this stage. No map/general6DoF claim."
+}

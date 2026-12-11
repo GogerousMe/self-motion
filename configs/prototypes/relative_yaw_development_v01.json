@@ -1,0 +1,12 @@
+{
+  "schema": "mstd-relative-yaw-development-v1",
+  "observer": "image_relative_yaw_v03_direct",
+  "frame_ms": 104,
+  "window_frames": 4,
+  "primary_endpoint_range": [20, 99],
+  "additional_endpoint_range": [4, 99],
+  "fixed_event_window_frames": 8,
+  "nonoverlap_anchor_frame": 0,
+  "false_rotation_rate_line_deg_s": 0.3,
+  "notes": "Development metrics only, no new independent acceptance. False-rotation line reuses existing compensation resolution scale, not a standalone publication gate. No selected phase/GT delay search; incomplete tail remains unestimated. Cumulative sums only within contiguous valid yaw-only segments."
+}
