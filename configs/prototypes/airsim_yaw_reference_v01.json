@@ -1,0 +1,32 @@
+{
+  "status": "development_reference_only",
+  "run": "20261220_173058_151156__yaw_influence_160x48_f001128__numpy_cpu__r01",
+  "primary": "half104",
+  "continuous_dt_s": 0.104,
+  "predict": {
+    "ratio": 0.1,
+    "shared": false,
+    "legacy": false
+  },
+  "inputs": {
+    "reference": "experiments/validation/20261220_173058_151156__yaw_influence_160x48_f001128__numpy_cpu__r01/predictions.npz",
+    "fields": "experiments/validation/20261219_233522_433657__cadence_v1_160x48_f000648__py_rate_cpu__r01/records.npz",
+    "plan": "experiments/validation/20261219_233522_433657__cadence_v1_160x48_f000648__py_rate_cpu__r01/plan.json",
+    "continuous": "exports/airsim_ideal__20261219_141728_900259__v01/run_v01/inputs.npz",
+    "camera": "experiments/validation/20261219_141728_900259__airsim_ideal_160x48_f000480__numpy_cpu__r01/run.json"
+  },
+  "sha256": {
+    "experiments/validation/20261220_173058_151156__yaw_influence_160x48_f001128__numpy_cpu__r01/predictions.npz": "b766945b37ea9e35fb104e95362b31833415afaecbc0618ff3c7c0eb699ef6e9",
+    "experiments/validation/20261219_233522_433657__cadence_v1_160x48_f000648__py_rate_cpu__r01/records.npz": "c7aab4db9f2a6ecfb4d3c30b9d8977f28c8e5f4bda8007ed08cb1e0e7c196ae7",
+    "experiments/validation/20261219_233522_433657__cadence_v1_160x48_f000648__py_rate_cpu__r01/plan.json": "4b518b07089970322fa059285290d1a3d80ceaf08fe64697154871aa49fe43d2",
+    "exports/airsim_ideal__20261219_141728_900259__v01/run_v01/inputs.npz": "612e6cb9096aa604dda56e9432b5eeef931cc661229764f41374cbfe3e1c0174",
+    "experiments/validation/20261219_141728_900259__airsim_ideal_160x48_f000480__numpy_cpu__r01/run.json": "96fff95d37286caa53f67721b8140556915b1b969b068b8a18aad66d710b8f2d",
+    "experiments/validation/20261220_173058_151156__yaw_influence_160x48_f001128__numpy_cpu__r01/summary.json": "8f95500007028aac747ad0e669c44017163d03ebeafe2e9486252956e4014e48",
+    "configs/prototypes/relative_yaw_freeze_v01.json": "1b5710d7ea8179a1780a2ad86fde47cd26fb981c5c8bd54ff736df7d6c0cd9ed",
+    "tools/score_cadence_v1_v01.py": "4521f275b55b8f2e3997e06ea71d5a08120002c595cda64047e68f5c92aabf62",
+    "tools/verify_airsim_yaw_reference_v01.py": "bf99828c75a374ecee977af5f77d7a1a585cdcf798f36b317a0042dec6818ef2",
+    "tools/prototypes/yaw_axis_budget_v01.py": "3862d8647480288e2aadfc9529a017ef9ab6369771d06fbf5db3f4486595f4e5",
+    "tools/prototypes/neural_yaw_analytic_repair_v01.py": "97b91ccd566d64f397328e7b8bbc932549219b487218e49c20dab8208e2d7e7a",
+    "tools/prototypes/neural_yaw_reliability_filter_audit_v01.py": "8abd6de2450cc5537514e2f06b49538aa14c5b545be142779a3f141ff70a9e0f"
+  }
+}
