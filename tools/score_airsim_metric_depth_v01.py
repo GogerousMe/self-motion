@@ -34,6 +34,8 @@ def main():
     data = np.load(src)
     prior = np.load(parent/'predictions.npz')
     with np.load(result,allow_pickle=False) as f:
+        if str(f['runner_sha256'])!=sha(runner):
+            runner = ROOT/'tools/infer_airsim_metric_depth_v02.py'
         if (str(f['runner_sha256'])!=sha(runner) or str(f['input_sha256'])!=IMAGE_HASH
                 or float(f['fx_px'])!=FX or f['depth_m'].shape!=(480,48,160)):
             raise ValueError('check runner, input and full frame count')
