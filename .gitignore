@@ -26,4 +26,5 @@ data/raw/
 !/experiments/README.md
 /cache/
 /exports/
+/compare/
 *.events

@@ -1,6 +1,16 @@
 # 新会话接手入口｜AirSim 低速偏航 → 平面自运动 ω、Vz
 
-**4.7 已准备服务器包**　优先阅读[连续实验执行单](AIRSIM_STAGE47_CONTINUOUS_V01.md)。服务器统一从 /data/workspace/WYQ/mstd/code 运行，旧目录留作历史。真实 41 帧试算及正式 13 段采集待执行。当前为独立入口，默认主线未变。
+**4.9 首批对比**　[八组方法与同帧误报](AIRSIM_STAGE49_PARTIAL_RESULTS_V01.md)已复核，含零基线，共同中心 2217 个。下方部署说明供复现。
+
+**4.8 六组对比已完成**　[完整结果](AIRSIM_STAGE48_RESULTS_V01.md)。四款预测模型已回传，全部 2269 个中心有效。分路组合 Vz MAE 0.222 m/s、ω MAE 0.284°/s，直行误报 34.3%，尚未达到应用目标。4.9 沿用 Metric3D 对照。下方 4.8 待运行说明为历史进度。
+
+**4.9 部署更新**　优先使用 [compare 逐模型执行单](AIRSIM_STAGE49_COMPARE_V02.md)，仅上传 stage49_v02.zip。从 LK 开始，复用 4.7 回传和 4.8 Metric3D 预测深度。
+
+**4.9 系统对比已准备**　[执行单与评价规则](AIRSIM_STAGE49_SYSTEMS_V01.md)。B0 本地完成，其他组等 4.8 Metric3D 正式结果。仅比较最终速度，暂缓模块拆解与参考深度替换。
+
+**4.8 已准备**　[连续预测深度执行单](AIRSIM_STAGE48_CONTINUOUS_DEPTH_V01.md)。本地 2269 个中心复现通过，服务器四款模型待推理。先对比 Metric3D、Depth Pro 及分路组合，再补 DA3、π³mos。
+
+**2026-12-23 更新**　[4.7 连续参考深度结果](AIRSIM_STAGE47_RESULTS_V01.md)已复核，13 段 2269 个中心全部有效。高速直行误报、混合偏航精度和 CPU 实时性仍未达标。下一步复用 capture.zip 做同帧预测深度对照，保留独立入口和冻结主线。服务器统一从 /data/workspace/WYQ/mstd/code 运行。[连续实验执行单](AIRSIM_STAGE47_CONTINUOUS_V01.md)供复现。
 
 **2026-12-22 更新**　[第四阶段 4.6 跨平台复核已完成](AIRSIM_STAGE4_PLATFORM_V01.md)。下一步为 4.7 连续窗口与延迟验证。下文的服务器待运行描述已过期。
 
