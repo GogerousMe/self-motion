@@ -50,6 +50,19 @@ class PhaseB5SpikingTest(unittest.TestCase):
         self.assertGreater(float(yaw[15]), 0.6)
         self.assertLess(abs(float(yaw[-1])), 0.25)
 
+    def test_cortical_minicolumn_reduces_poisson_variance(self):
+        """A minicolumn of 10 parallel Izhikevich neurons per bin sharply reduces Poisson shot noise."""
+        grid, drives, rows = self._synth_drives(24, 121, peak_val=1.5)
+        net1 = SpikingPopulationLayer((121,), SpikingMSTdConfig(seed=42, minicolumn_size=1))
+        net10 = SpikingPopulationLayer((121,), SpikingMSTdConfig(seed=42, minicolumn_size=10))
+        t1, _ = net1.run_sequence(drives, rows)
+        t10, tel10 = net10.run_sequence(drives, rows)
+        err1 = float(np.abs(net1.decode_1d_peak(t1, grid)[10:] - 1.5).mean())
+        err10 = float(np.abs(net10.decode_1d_peak(t10, grid)[10:] - 1.5).mean())
+        self.assertLess(err10, err1)
+        self.assertLess(err10, 0.12)
+        self.assertGreater(tel10['mean_peak_exc_hz'], 15.0)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -62,6 +62,8 @@ class SpikingMSTdConfig:
     trace_tau_ms: float = 104.0
     # Local population smoothing kernel radius (in grid bins) for Poisson-jitter-robust readout.
     readout_smooth_sigma_bins: float = 1.5
+    # Number of parallel excitatory pyramidal neurons per tuning minicolumn (Mountcastle 1997).
+    minicolumn_size: int = 1
     # Optional ecological heading prior (used when H > 1).
     heading_prior_sigma_deg: float | None = None
 
@@ -70,8 +72,8 @@ class SpikingMSTdConfig:
             raise ValueError('Invalid spiking simulation timing parameters')
         if self.dt_ms / self.substeps > 0.5:
             raise ValueError('Izhikevich integration substep must be <= 0.5 ms')
-        if self.max_input_hz <= 0 or self.trace_tau_ms <= 0 or self.num_inhibitory < 1:
-            raise ValueError('Positive max_input_hz, trace_tau_ms, and num_inhibitory required')
+        if self.max_input_hz <= 0 or self.trace_tau_ms <= 0 or self.num_inhibitory < 1 or self.minicolumn_size < 1:
+            raise ValueError('Positive max_input_hz, trace_tau_ms, num_inhibitory, and minicolumn_size required')
 
 
 def _gaussian_1d_smooth(arr: np.ndarray, sigma: float, axis: int = -1) -> np.ndarray:
@@ -101,7 +103,9 @@ class SpikingPopulationLayer:
     ) -> None:
         self.config = config or SpikingMSTdConfig()
         self.shape = tuple(int(s) for s in shape)
-        self.n_exc = int(np.prod(self.shape))
+        self.n_bins = int(np.prod(self.shape))
+        self.col_size = int(self.config.minicolumn_size)
+        self.n_exc = self.n_bins * self.col_size
         self.op = ArrayOps(backend='numpy', device='cpu')
         cfg = self.config
 
@@ -145,9 +149,12 @@ class SpikingPopulationLayer:
         if self.h_prior is not None:
             x = x * self.h_prior
         mean_d = float(x.mean())
-        supra = np.maximum(x - cfg.baseline_inhibition * mean_d, 0.0).reshape(self.n_exc)
+        supra = np.maximum(x - cfg.baseline_inhibition * mean_d, 0.0).reshape(self.n_bins)
         scaled = supra / (0.25 * max(mean_d, 1e-12) + float(supra.max()))
-        return (scaled * cfg.max_input_hz).astype(np.float32)
+        rates_1 = (scaled * cfg.max_input_hz).astype(np.float32)
+        if self.col_size == 1:
+            return rates_1
+        return np.repeat(rates_1, self.col_size)
 
     def run_sequence(
         self,
@@ -226,8 +233,8 @@ class SpikingPopulationLayer:
                 total_exc += e_sum
                 total_inh += i_sum
 
-            peak_exc_per_frame += float(frame_exc_counts.max())
-            traces[t] = self.trace.reshape(self.shape)
+            peak_exc_per_frame += float(frame_exc_counts.reshape(self.n_bins, self.col_size).mean(axis=1).max())
+            traces[t] = self.trace.reshape(*self.shape, self.col_size).mean(axis=-1)
 
         wall_s = time.perf_counter() - t0
         total_sim_s = T * (cfg.frame_ms / 1000.0)

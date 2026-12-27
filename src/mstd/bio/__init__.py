@@ -18,6 +18,10 @@ from .causal_v1 import (
     CausalMotionEnergyV1,
     causal_gamma_kernels,
 )
+from .retinotopic_v1 import (
+    retinotopic_grid,
+    extract_dense_v1_sites,
+)
 from .mt_to_mstd import (
     MSTdConfig,
     MSTdPopulation,

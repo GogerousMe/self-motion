@@ -66,6 +66,9 @@ class MTConfig:
     subunit_sigma: float = 10.0
     stage2_norm: bool = False
     stage2_sigma: float = 0.01
+    # Within-MT recurrent lateral winner-take-most competition exponent (1.0 = off).
+    # Preserves each site's total firing mass (confidence) while sharpening velocity tuning.
+    lateral_sharpen_power: float = 1.0
 
     def __post_init__(self) -> None:
         if self.inner_grid_n < 3 or self.inner_grid_n % 2 != 1:
@@ -88,6 +91,8 @@ class MTConfig:
             raise ValueError('Invalid quadrature convergence parameters')
         if self.quadrature_speed_sigma_px is not None and self.quadrature_speed_sigma_px <= 0:
             raise ValueError('quadrature_speed_sigma_px must be positive when set')
+        if self.lateral_sharpen_power < 1.0:
+            raise ValueError('lateral_sharpen_power must be >= 1.0')
 
 
 class VelocityLattice:
@@ -343,6 +348,14 @@ class FeedforwardMT:
             err = err * self._quad_speed_env
         return err
 
+    def _apply_lateral_sharpen(self, pop: np.ndarray) -> np.ndarray:
+        p = self.config.lateral_sharpen_power
+        if p <= 1.0:
+            return pop
+        mass = pop.sum(axis=-1, keepdims=True)
+        powered = np.power(pop, np.float32(p))
+        return mass * (powered / np.maximum(powered.sum(axis=-1, keepdims=True), np.float32(1e-20)))
+
     def _forward_single(
         self,
         r: np.ndarray,
@@ -355,9 +368,10 @@ class FeedforwardMT:
         gate = etot_raw / (etot_raw + np.float32(cfg.contrast_c50)) if cfg.contrast_c50 > 0 else np.ones_like(etot_raw)
         q_err = self._quad_error(*quadrature, quad_synapses) if quadrature is not None else None
         raw = self._velocity_activation(r_norm, gate, q_err)
-        return self._apply_opponent_and_norm(
+        out = self._apply_opponent_and_norm(
             raw, sigma=cfg.sigma_mt, power=cfg.norm_power, opponent_weight=cfg.opponent_weight
         )
+        return self._apply_lateral_sharpen(out)
 
     def _forward_patch_chunk(
         self,
@@ -386,9 +400,10 @@ class FeedforwardMT:
                 a_p = np.tensordot(quad_chunk[2], self.rf_kernel, axes=([1], [0]))
                 q_err = self._quad_error(d_p, c_p, a_p, quad_synapses)
             raw = self._velocity_activation(r_pool, gate_pool, q_err)
-            return self._apply_opponent_and_norm(
+            out = self._apply_opponent_and_norm(
                 raw, sigma=cfg.sigma_mt, power=cfg.norm_power, opponent_weight=cfg.opponent_weight
             )
+            return self._apply_lateral_sharpen(out)
 
         if cfg.pooling_mode == 'subunit_2x2':
             # Majaj, Carandini & Movshon (2007): four overlapping 2x2 subunits inside the 3x3 RF.
@@ -409,10 +424,10 @@ class FeedforwardMT:
             )
             pooled = sub_pop.mean(axis=1)  # (B, M)
             if cfg.stage2_norm:
-                return self._apply_opponent_and_norm(
+                pooled = self._apply_opponent_and_norm(
                     pooled, sigma=cfg.stage2_sigma, power=cfg.norm_power, opponent_weight=0.0
                 )
-            return pooled
+            return self._apply_lateral_sharpen(pooled)
 
         # Stage 2 ('subunit'): 1x1 nonlinear subunit velocity responses BEFORE spatial pooling.
         q_err = self._quad_error(*quad_chunk, quad_synapses) if quad_chunk is not None else None
@@ -425,10 +440,10 @@ class FeedforwardMT:
         )
         pooled = np.tensordot(sub_pop, self.rf_kernel, axes=([1], [0]))  # (B, M)
         if cfg.stage2_norm:
-            return self._apply_opponent_and_norm(
+            pooled = self._apply_opponent_and_norm(
                 pooled, sigma=cfg.stage2_sigma, power=cfg.norm_power, opponent_weight=0.0
             )
-        return pooled
+        return self._apply_lateral_sharpen(pooled)
 
     def diagnostic_population_vector(self, mt_rates: np.ndarray) -> np.ndarray:
         """Offline diagnostic ONLY: center-of-mass velocity of MT firing rates (native px/step).

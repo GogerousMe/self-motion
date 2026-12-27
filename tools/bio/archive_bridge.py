@@ -59,6 +59,16 @@ METRIC3D_REL = Path(
     'exports/20261223_190137_905395__stage48_metric3d_full__v01/full.npz'
 )
 
+# Archived road180 (same 13-segment, 2269-center protocol, 368.118/4 = 92.0295 fx_px).
+ROAD180_RESULTS_REL = Path('exports/20261227_200949_034763__road180_continuous__v01/results.zip')
+ROAD180_RESULTS_RUN = '20261227_200544_267565__road180_continuous_160x48_f002685__py_rate_cpu__r01'
+ROAD180_METRIC3D_REL = Path(
+    'exports/20261227_201651_998039__road180_stage4106_metric3d_full__v01/full.npz'
+)
+ROAD180_TRACES_REL = Path(
+    'outputs/comparisons/airsim/20261227_204838_101256__road090_road180__transfer4106__v01/traces.npz'
+)
+
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
@@ -211,5 +221,76 @@ def load_road090_metric3d_depth(
         depth = f['depth'][:, pts[:, 1], pts[:, 0]].astype(np.float32)
     if not np.isfinite(depth).all() or (depth <= 0).any():
         raise ValueError('Invalid archived Metric3D depth values')
+    return depth, digest
+
+
+def load_road180_bundle(
+    archive_root: str | Path | None = None,
+    *,
+    verify_hashes: bool = True,
+) -> Dict[str, object]:
+    """Load verified road180 ground truth, geometry, and 4.10.5/6 candidate baselines."""
+    root = resolve_archive_root(archive_root)
+    results_path = root / ROAD180_RESULTS_REL
+    traces_path = root / ROAD180_TRACES_REL
+    hashes: Dict[str, str] = {}
+    if verify_hashes:
+        hashes[ROAD180_RESULTS_REL.as_posix()] = _verify_checksum(results_path)
+        hashes[ROAD180_TRACES_REL.as_posix()] = _verify_checksum(traces_path)
+
+    with np.load(traces_path) as f:
+        np.testing.assert_array_equal(f['180_frame'], ROWS)
+        out: Dict[str, object] = dict(
+            archive_root=root,
+            hashes=hashes,
+            cases=CASES,
+            k_160=dict(ROAD090_K_160),
+            frame=f['180_frame'],
+            omega_gt=f['180_omega_gt'],
+            vz_gt=f['180_vz_gt'],
+            baseline_4105_yaw=f['180_candidate_yaw'],
+            baseline_4105_energy_yaw=f['180_energy_yaw'],
+            baseline_4105_vz=f['180_candidate_metric'],
+        )
+    return out
+
+
+def load_road180_gray_clips(
+    archive_root: str | Path | None = None,
+    *,
+    verify_hashes: bool = True,
+) -> Dict[str, np.ndarray]:
+    """Load the 13 archived 160x48 uint8 grayscale road180 clips from results.zip."""
+    root = resolve_archive_root(archive_root)
+    results_path = root / ROAD180_RESULTS_REL
+    if verify_hashes:
+        _verify_checksum(results_path)
+    clips: Dict[str, np.ndarray] = {}
+    with zipfile.ZipFile(results_path) as zf:
+        for i, case in enumerate(CASES):
+            with np.load(io.BytesIO(zf.read(f'{ROAD180_RESULTS_RUN}/{case}_input.npz'))) as f:
+                gray = f['gray']
+                if gray.shape != (LENGTHS[i], 48, 160) or gray.dtype != np.uint8:
+                    raise ValueError(f'Unexpected road180 gray clip shape/dtype for {case}: {gray.shape}, {gray.dtype}')
+                clips[case] = gray
+    return clips
+
+
+def load_road180_metric3d_depth(
+    points_160: np.ndarray,
+    archive_root: str | Path | None = None,
+    *,
+    verify_hashes: bool = True,
+) -> Tuple[np.ndarray, str]:
+    """Load road180 Metric3D depth sampled at arbitrary retinal sites -> (2269, S) float32 meters."""
+    root = resolve_archive_root(archive_root)
+    depth_path = root / ROAD180_METRIC3D_REL
+    digest = _verify_checksum(depth_path) if verify_hashes else ''
+    pts = np.asarray(points_160, dtype=np.int64)
+    with np.load(depth_path) as f:
+        np.testing.assert_array_equal(f['rows'], ROWS)
+        depth = f['depth'][:, pts[:, 1], pts[:, 0]].astype(np.float32)
+    if not np.isfinite(depth).all() or (depth <= 0).any():
+        raise ValueError('Invalid archived road180 Metric3D depth values')
     return depth, digest
 
