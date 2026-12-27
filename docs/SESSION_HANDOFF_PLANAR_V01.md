@@ -1,5 +1,11 @@
 # 新会话接手入口｜AirSim 低速偏航 → 平面自运动 ω、Vz
 
+**当前暂停模型开发**　先读[4.10.6 复盘](AIRSIM_STAGE4106_MODEL_REVIEW_V01.md)和[服务器对照执行单](AIRSIM_STAGE4106_BENCH_V01.md)。归档已纳入 road090 UFM、MapAnything 和 road180 Farnebäck。新对照返回后使用 review_bench_4106.py 统一重算，不自动启动 4.10.7。
+
+**4.10.6 road180 已回传并复算**　先读[独立道路结果](AIRSIM_STAGE4106_TRANSFER_V01.md)。无需重复采集。保留候选、完整竞争和 LK，优先检查 30 左 119、121–127 帧错向及 switch 第二次回零。未冻结。
+
+**4.10.6 当前进度**　[诊断结果及 road180 采集推理](AIRSIM_STAGE4106_DIAG_V01.md)。服务器包已准备，本机未运行 AirSim。下一步核对全量 road180 原始导出及 Metric3D 目录，做同中心 4.10.5 评估。原候选仍未通过回零和高速左转。
+
 **4.10.5 已复跑**　先读[MT 编码和可靠性分离](AIRSIM_STAGE4105_SEPARATE_V01.md)。保留长路 peer / energy、短路 peer / full 开发候选。下一步补 road180 原生 26 ms 和 Metric3D 配对验证，另查 728 ms 回零原因。未冻结。
 
 **4.10.4 已复跑核验**　先读[双通路及 MT 竞争报告](AIRSIM_STAGE4104_DUAL_V01.md)。长路保留能量，短路竞争减轻相位低估。下一步独立 AirSim 道路及变速复核，长路尚有 832 ms 回零问题。未替换主线。
