@@ -13,10 +13,19 @@ from .v1_quadrature import (
     QuadratureV1Config,
     QuadratureV1,
 )
+from .causal_v1 import (
+    CausalV1Config,
+    CausalMotionEnergyV1,
+    causal_gamma_kernels,
+)
 from .mt_to_mstd import (
     MSTdConfig,
     MSTdPopulation,
     build_mt_to_mstd_weights,
+)
+from .depth_mstd_vz import (
+    DepthMSTdVzConfig,
+    DepthModulatedMSTdVz,
 )
 
 __all__ = [
@@ -26,7 +35,12 @@ __all__ = [
     'build_steerable_v1_to_mt_weights',
     'QuadratureV1Config',
     'QuadratureV1',
+    'CausalV1Config',
+    'CausalMotionEnergyV1',
+    'causal_gamma_kernels',
     'MSTdConfig',
     'MSTdPopulation',
     'build_mt_to_mstd_weights',
+    'DepthMSTdVzConfig',
+    'DepthModulatedMSTdVz',
 ]

@@ -194,3 +194,22 @@ def load_road090_gray_clips(
                 clips[case] = gray
     return clips
 
+
+def load_road090_metric3d_depth(
+    points_160: np.ndarray,
+    archive_root: str | Path | None = None,
+    *,
+    verify_hashes: bool = True,
+) -> Tuple[np.ndarray, str]:
+    """Load Metric3D depth sampled at the 32 retinal sites -> (2269, 32) float32 meters."""
+    root = resolve_archive_root(archive_root)
+    depth_path = root / METRIC3D_REL
+    digest = _verify_checksum(depth_path) if verify_hashes else ''
+    pts = np.asarray(points_160, dtype=np.int64)
+    with np.load(depth_path) as f:
+        np.testing.assert_array_equal(f['rows'], ROWS)
+        depth = f['depth'][:, pts[:, 1], pts[:, 0]].astype(np.float32)
+    if not np.isfinite(depth).all() or (depth <= 0).any():
+        raise ValueError('Invalid archived Metric3D depth values')
+    return depth, digest
+

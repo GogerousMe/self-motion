@@ -60,6 +60,8 @@ class MTConfig:
     # Direct Adelson-Bergen V1 quadrature synaptic convergence gain (0.0 = energy only).
     quadrature_gain: float = 0.0
     quadrature_sigma: float = 1e-5
+    # Optional speed-band Gaussian envelope (native px/step) for narrowband quadrature V1->MT synapses.
+    quadrature_speed_sigma_px: float | None = None
     # Optional second-stage MT divisive normalization after subunit pooling.
     subunit_sigma: float = 10.0
     stage2_norm: bool = False
@@ -84,6 +86,8 @@ class MTConfig:
             raise ValueError(f'Unsupported pooling_mode: {self.pooling_mode}')
         if self.quadrature_gain < 0 or self.quadrature_sigma <= 0:
             raise ValueError('Invalid quadrature convergence parameters')
+        if self.quadrature_speed_sigma_px is not None and self.quadrature_speed_sigma_px <= 0:
+            raise ValueError('quadrature_speed_sigma_px must be positive when set')
 
 
 class VelocityLattice:
@@ -224,6 +228,11 @@ class FeedforwardMT:
         # Mask excluding the stationary neuron from opponent self-inhibition.
         self._moving_mask = np.ones(self.lattice.num_neurons, dtype=np.float32)
         self._moving_mask[self.lattice.zero_index] = 0.0
+        if self.config.quadrature_speed_sigma_px is not None:
+            sig = self.config.quadrature_speed_sigma_px
+            self._quad_speed_env = np.exp(-0.5 * (self.lattice.speeds / sig) ** 2).astype(np.float32)
+        else:
+            self._quad_speed_env = None
 
     def _apply_opponent_and_norm(
         self,
@@ -329,7 +338,10 @@ class FeedforwardMT:
         w_cos, w_sin = quad_synapses
         a_sum = a_q.sum(axis=-1, keepdims=True)
         coinc = d_q @ w_cos.T + c_q @ w_sin.T
-        return np.maximum(a_sum - coinc, np.float32(0.0)) / (a_sum + np.float32(self.config.quadrature_sigma))
+        err = np.maximum(a_sum - coinc, np.float32(0.0)) / (a_sum + np.float32(self.config.quadrature_sigma))
+        if self._quad_speed_env is not None:
+            err = err * self._quad_speed_env
+        return err
 
     def _forward_single(
         self,
