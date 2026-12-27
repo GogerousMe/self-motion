@@ -28,10 +28,15 @@ class MSTdConfig:
     dt_ms: float = 26.0
     tau_ms: float = 104.0
     # Dynamics mode: 'leaky' (Phase B1 baseline) or 'shunting' (Phase B2 competition).
-    dynamics: str = 'leaky'
-    shunting_gain: float = 2.0
-    shunting_recurrent: float = 0.4
-    shunting_inhibition: float = 1.2
+    dynamics: str = 'shunting'
+    # Feedforward tonic pool inhibition threshold (fraction of mean MSTd drive).
+    baseline_inhibition: float = 0.85
+    # Ecological central-heading prior width in deg (None = uniform across headings).
+    heading_prior_sigma_deg: float | None = None
+    shunting_gain: float = 3.0
+    shunting_recurrent: float = 0.5
+    shunting_inhibition: float = 2.0
+    shunting_half_sat: float = 0.35
     shunting_substeps: int = 4
     adaptation_gain: float = 0.0
     adaptation_tau_ms: float = 260.0
@@ -47,6 +52,10 @@ class MSTdConfig:
             raise ValueError('Positive dt_ms and tau_ms required')
         if self.dynamics not in ('leaky', 'shunting'):
             raise ValueError(f'Unsupported dynamics mode: {self.dynamics}')
+        if self.baseline_inhibition < 0 or self.shunting_half_sat <= 0:
+            raise ValueError('Invalid shunting threshold or half-saturation')
+        if self.heading_prior_sigma_deg is not None and self.heading_prior_sigma_deg <= 0:
+            raise ValueError('heading_prior_sigma_deg must be positive when set')
 
     def yaw_grid(self) -> np.ndarray:
         return np.linspace(self.yaw_min_deg_s, self.yaw_max_deg_s, self.yaw_bins, dtype=np.float64)
@@ -217,21 +226,32 @@ class MSTdPopulation:
                     out[t] = x[t]
             return out
 
-        # Grossberg / Layton shunting competitive dynamics with optional adaptation.
+        # Grossberg / Layton shunting competitive dynamics with feedforward tonic
+        # pool inhibition and optional spike-frequency adaptation.
         h_dt = cfg.dt_ms / cfg.shunting_substeps
         n_cells = self.num_headings * self.num_yaws
         state = np.zeros(n_cells, dtype=np.float64)
         adapt = np.zeros(n_cells, dtype=np.float64)
+        c2 = cfg.shunting_half_sat ** 2
+
+        # Optional ecological central-heading prior (Duffy & Wurtz 1991 MSTd over-representation).
+        if cfg.heading_prior_sigma_deg is not None and self.num_headings > 1:
+            h_prior = np.exp(-0.5 * (self.heading_grid / cfg.heading_prior_sigma_deg) ** 2)[:, None]
+        else:
+            h_prior = np.ones((self.num_headings, 1), dtype=np.float64)
+
         for t in range(T):
             if t == 0 or not is_contiguous(t):
                 state[:] = 0.0
                 adapt[:] = 0.0
-            inp = x[t].reshape(n_cells)
-            # Normalize instantaneous synaptic input into [0, 1] scale for shunting ODE.
-            inp_max = float(inp.max())
-            inp_scaled = inp / max(inp_max, 1e-12)
+            # Feedforward tonic pool inhibition removes flat background before competition.
+            frame_drive = x[t] * h_prior
+            mean_d = float(frame_drive.mean())
+            supra = np.maximum(frame_drive - cfg.baseline_inhibition * mean_d, 0.0).reshape(n_cells)
+            # Soft contrast gain control (preserves peak sharpness without amplifying flat noise).
+            inp_scaled = supra / (0.25 * max(mean_d, 1e-12) + float(supra.max()))
             for _ in range(cfg.shunting_substeps):
-                fb = (state * state) / (0.25 + state * state)
+                fb = (state * state) / (c2 + state * state)
                 total_fb = float(fb.sum())
                 inh = cfg.shunting_inhibition * (total_fb - fb) / max(n_cells - 1, 1)
                 exc = cfg.shunting_gain * inp_scaled + cfg.shunting_recurrent * fb

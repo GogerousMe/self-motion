@@ -9,6 +9,10 @@ from .v1_to_mt import (
     FeedforwardMT,
     build_steerable_v1_to_mt_weights,
 )
+from .v1_quadrature import (
+    QuadratureV1Config,
+    QuadratureV1,
+)
 from .mt_to_mstd import (
     MSTdConfig,
     MSTdPopulation,
@@ -20,6 +24,8 @@ __all__ = [
     'VelocityLattice',
     'FeedforwardMT',
     'build_steerable_v1_to_mt_weights',
+    'QuadratureV1Config',
+    'QuadratureV1',
     'MSTdConfig',
     'MSTdPopulation',
     'build_mt_to_mstd_weights',

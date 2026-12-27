@@ -55,8 +55,11 @@ class MTConfig:
     # Divisive normalization exponent (1 = linear, 2 = Heeger squared norm) & c50.
     norm_power: float = 2.0
     sigma_mt: float = 10.0
-    # Spatial pooling architecture: 'rf_linear' or 'subunit'.
-    pooling_mode: str = 'subunit'
+    # Spatial pooling architecture: 'rf_linear', 'subunit' (1x1), or 'subunit_2x2' (overlapping 2x2).
+    pooling_mode: str = 'subunit_2x2'
+    # Direct Adelson-Bergen V1 quadrature synaptic convergence gain (0.0 = energy only).
+    quadrature_gain: float = 0.0
+    quadrature_sigma: float = 1e-5
     # Optional second-stage MT divisive normalization after subunit pooling.
     subunit_sigma: float = 10.0
     stage2_norm: bool = False
@@ -77,8 +80,10 @@ class MTConfig:
             raise ValueError('Invalid MT F-I or opponent parameters')
         if self.norm_power <= 0 or self.sigma_mt <= 0 or self.subunit_sigma <= 0:
             raise ValueError('Invalid MT divisive normalization parameters')
-        if self.pooling_mode not in ('rf_linear', 'subunit'):
+        if self.pooling_mode not in ('rf_linear', 'subunit', 'subunit_2x2'):
             raise ValueError(f'Unsupported pooling_mode: {self.pooling_mode}')
+        if self.quadrature_gain < 0 or self.quadrature_sigma <= 0:
+            raise ValueError('Invalid quadrature convergence parameters')
 
 
 class VelocityLattice:
@@ -210,6 +215,12 @@ class FeedforwardMT:
         g_rf = np.exp(-0.5 * (grid ** 2).sum(axis=1) / (self.config.rf_sigma ** 2))
         self.rf_kernel = (g_rf / g_rf.sum()).astype(np.float32)
 
+        # Fixed overlapping 2x2 subunit pooling matrix inside the 3x3 RF (Majaj et al. 2007).
+        sub2x2 = np.zeros((4, 9), dtype=np.float32)
+        for i, idxs in enumerate([(0, 1, 3, 4), (1, 2, 4, 5), (3, 4, 6, 7), (4, 5, 7, 8)]):
+            sub2x2[i, list(idxs)] = 0.25
+        self.subunit_2x2_kernel = sub2x2
+
         # Mask excluding the stationary neuron from opponent self-inhibition.
         self._moving_mask = np.ones(self.lattice.num_neurons, dtype=np.float32)
         self._moving_mask[self.lattice.zero_index] = 0.0
@@ -234,19 +245,33 @@ class FeedforwardMT:
             return (x * x) / (np.float32(sigma) + total * total)
         return (x ** power) / (np.float32(sigma) + (total ** power))
 
-    def _velocity_activation(self, r_v1_norm: np.ndarray, contrast_gate: np.ndarray) -> np.ndarray:
+    def _velocity_activation(
+        self,
+        r_v1_norm: np.ndarray,
+        contrast_gate: np.ndarray,
+        quad_err: np.ndarray | None = None,
+    ) -> np.ndarray:
         """Map locally contrast-normalized V1 rates (..., 28) to unnormalized MT F-I rates (..., M)."""
         cfg = self.config
         e_tot = np.maximum(r_v1_norm @ self.w_tot, np.float32(0.0))
         # Dale's Law: out-of-plane inhibitory synaptic drive is strictly nonnegative.
         e_err = np.maximum(r_v1_norm @ self.w_err.T, np.float32(0.0))
         err_frac = e_err / np.maximum(e_tot[..., None], np.float32(1e-6))
-        # Weiss-Simoncelli-Adelson slow-speed prior + expansive cortical F-I curve.
+        # Weiss-Simoncelli-Adelson slow-speed prior + optional Adelson-Bergen quadrature convergence.
         penalty = err_frac + np.float32(cfg.slow_prior) * self.speed_sq
+        if quad_err is not None and cfg.quadrature_gain > 0.0:
+            penalty = penalty + np.float32(cfg.quadrature_gain) * quad_err
         raw = np.exp(-np.clip(np.float32(cfg.fi_kappa) * penalty, np.float32(0.0), np.float32(60.0)))
         return raw * contrast_gate[..., None]
 
-    def forward(self, v1_rates: np.ndarray, *, chunk_size: int = 256) -> np.ndarray:
+    def forward(
+        self,
+        v1_rates: np.ndarray,
+        *,
+        quadrature: Tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
+        quad_synapses: Tuple[np.ndarray, np.ndarray] | None = None,
+        chunk_size: int = 256,
+    ) -> np.ndarray:
         """Run pure feedforward V1 -> MT population response.
 
         Parameters
@@ -254,6 +279,10 @@ class FeedforwardMT:
         v1_rates : array of shape (..., 9, 28) or (..., 28)
             Nonnegative 28-channel MotionEnergy V1 responses. When the second-to-last
             axis has length 9, it is treated as the 3x3 spatial RF subfields.
+        quadrature : optional tuple of (D, C, A), each of shape (..., 9, K) or (..., K)
+            Adelson-Bergen V1 quadrature simple-cell cross-correlations.
+        quad_synapses : optional tuple of (W_cos, W_sin), each of shape (M, K)
+            Pre-wired cos(k.v) / sin(k.v) weights from QuadratureV1.build_mt_synapses().
 
         Returns
         -------
@@ -264,28 +293,66 @@ class FeedforwardMT:
         if r.shape[-1] != 28 or not np.isfinite(r).all() or (r < 0).any():
             raise ValueError('v1_rates must be finite nonnegative with trailing size 28')
 
+        use_quad = quadrature is not None and self.config.quadrature_gain > 0.0
+        if use_quad and quad_synapses is None:
+            raise ValueError('quad_synapses (W_cos, W_sin) required when quadrature input is provided')
+
         has_subfields = r.ndim >= 2 and r.shape[-2] == 9
         if not has_subfields:
-            return self._forward_single(r)
+            return self._forward_single(r, quadrature if use_quad else None, quad_synapses)
 
         lead = r.shape[:-2]
         flat = r.reshape(-1, 9, 28)
+        q_flat = None
+        if use_quad:
+            d_q, c_q, a_q = quadrature
+            k_dim = d_q.shape[-1]
+            q_flat = (
+                np.asarray(d_q, dtype=np.float32).reshape(-1, 9, k_dim),
+                np.asarray(c_q, dtype=np.float32).reshape(-1, 9, k_dim),
+                np.asarray(a_q, dtype=np.float32).reshape(-1, 9, k_dim),
+            )
         outputs = []
         for start in range(0, len(flat), chunk_size):
-            outputs.append(self._forward_patch_chunk(flat[start:start + chunk_size]))
+            end = start + chunk_size
+            q_chunk = (q_flat[0][start:end], q_flat[1][start:end], q_flat[2][start:end]) if q_flat else None
+            outputs.append(self._forward_patch_chunk(flat[start:end], q_chunk, quad_synapses))
         return np.concatenate(outputs, axis=0).reshape(*lead, self.lattice.num_neurons)
 
-    def _forward_single(self, r: np.ndarray) -> np.ndarray:
+    def _quad_error(
+        self,
+        d_q: np.ndarray,
+        c_q: np.ndarray,
+        a_q: np.ndarray,
+        quad_synapses: Tuple[np.ndarray, np.ndarray],
+    ) -> np.ndarray:
+        w_cos, w_sin = quad_synapses
+        a_sum = a_q.sum(axis=-1, keepdims=True)
+        coinc = d_q @ w_cos.T + c_q @ w_sin.T
+        return np.maximum(a_sum - coinc, np.float32(0.0)) / (a_sum + np.float32(self.config.quadrature_sigma))
+
+    def _forward_single(
+        self,
+        r: np.ndarray,
+        quadrature: Tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
+        quad_synapses: Tuple[np.ndarray, np.ndarray] | None = None,
+    ) -> np.ndarray:
         cfg = self.config
         etot_raw = np.maximum(r @ self.w_tot, np.float32(0.0))
         r_norm = r / (etot_raw[..., None] + np.float32(cfg.sigma_v1))
         gate = etot_raw / (etot_raw + np.float32(cfg.contrast_c50)) if cfg.contrast_c50 > 0 else np.ones_like(etot_raw)
-        raw = self._velocity_activation(r_norm, gate)
+        q_err = self._quad_error(*quadrature, quad_synapses) if quadrature is not None else None
+        raw = self._velocity_activation(r_norm, gate, q_err)
         return self._apply_opponent_and_norm(
             raw, sigma=cfg.sigma_mt, power=cfg.norm_power, opponent_weight=cfg.opponent_weight
         )
 
-    def _forward_patch_chunk(self, chunk: np.ndarray) -> np.ndarray:
+    def _forward_patch_chunk(
+        self,
+        chunk: np.ndarray,
+        quad_chunk: Tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
+        quad_synapses: Tuple[np.ndarray, np.ndarray] | None = None,
+    ) -> np.ndarray:
         """chunk has shape (B, 9, 28)."""
         cfg = self.config
         # Stage 1: Local V1 contrast divisive normalization per subfield.
@@ -300,13 +367,44 @@ class FeedforwardMT:
         if cfg.pooling_mode == 'rf_linear':
             r_pool = np.tensordot(r_norm, self.rf_kernel, axes=([1], [0]))  # (B, 28)
             gate_pool = sub_gate @ self.rf_kernel                          # (B,)
-            raw = self._velocity_activation(r_pool, gate_pool)
+            q_err = None
+            if quad_chunk is not None:
+                d_p = np.tensordot(quad_chunk[0], self.rf_kernel, axes=([1], [0]))
+                c_p = np.tensordot(quad_chunk[1], self.rf_kernel, axes=([1], [0]))
+                a_p = np.tensordot(quad_chunk[2], self.rf_kernel, axes=([1], [0]))
+                q_err = self._quad_error(d_p, c_p, a_p, quad_synapses)
+            raw = self._velocity_activation(r_pool, gate_pool, q_err)
             return self._apply_opponent_and_norm(
                 raw, sigma=cfg.sigma_mt, power=cfg.norm_power, opponent_weight=cfg.opponent_weight
             )
 
-        # Stage 2 ('subunit'): Nonlinear subunit velocity responses BEFORE spatial pooling.
-        sub_raw = self._velocity_activation(r_norm, sub_gate)  # (B, 9, M)
+        if cfg.pooling_mode == 'subunit_2x2':
+            # Majaj, Carandini & Movshon (2007): four overlapping 2x2 subunits inside the 3x3 RF.
+            r_sub = np.einsum('bnd,kn->bkd', r_norm, self.subunit_2x2_kernel)
+            g_sub = np.einsum('bn,kn->bk', sub_gate, self.subunit_2x2_kernel)
+            q_err = None
+            if quad_chunk is not None:
+                d_s = np.einsum('bnk,jn->bjk', quad_chunk[0], self.subunit_2x2_kernel)
+                c_s = np.einsum('bnk,jn->bjk', quad_chunk[1], self.subunit_2x2_kernel)
+                a_s = np.einsum('bnk,jn->bjk', quad_chunk[2], self.subunit_2x2_kernel)
+                q_err = self._quad_error(d_s, c_s, a_s, quad_synapses)
+            sub_raw = self._velocity_activation(r_sub, g_sub, q_err)  # (B, 4, M)
+            sub_pop = self._apply_opponent_and_norm(
+                sub_raw,
+                sigma=cfg.subunit_sigma,
+                power=cfg.norm_power,
+                opponent_weight=cfg.opponent_weight,
+            )
+            pooled = sub_pop.mean(axis=1)  # (B, M)
+            if cfg.stage2_norm:
+                return self._apply_opponent_and_norm(
+                    pooled, sigma=cfg.stage2_sigma, power=cfg.norm_power, opponent_weight=0.0
+                )
+            return pooled
+
+        # Stage 2 ('subunit'): 1x1 nonlinear subunit velocity responses BEFORE spatial pooling.
+        q_err = self._quad_error(*quad_chunk, quad_synapses) if quad_chunk is not None else None
+        sub_raw = self._velocity_activation(r_norm, sub_gate, q_err)  # (B, 9, M)
         sub_pop = self._apply_opponent_and_norm(
             sub_raw,
             sigma=cfg.subunit_sigma,

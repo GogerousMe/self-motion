@@ -172,3 +172,25 @@ def load_road090_bundle(
             out['baseline_4105_vz'] = f['peer_full_vz']
 
     return out
+
+
+def load_road090_gray_clips(
+    archive_root: str | Path | None = None,
+    *,
+    verify_hashes: bool = True,
+) -> Dict[str, np.ndarray]:
+    """Load the 13 archived 160x48 uint8 grayscale road090 clips from results.zip."""
+    root = resolve_archive_root(archive_root)
+    results_path = root / RESULTS_REL
+    if verify_hashes:
+        _verify_checksum(results_path, RESULTS_SHA256)
+    clips: Dict[str, np.ndarray] = {}
+    with zipfile.ZipFile(results_path) as zf:
+        for i, case in enumerate(CASES):
+            with np.load(io.BytesIO(zf.read(f'{RESULTS_RUN}/{case}_input.npz'))) as f:
+                gray = f['gray']
+                if gray.shape != (LENGTHS[i], 48, 160) or gray.dtype != np.uint8:
+                    raise ValueError(f'Unexpected gray clip shape/dtype for {case}: {gray.shape}, {gray.dtype}')
+                clips[case] = gray
+    return clips
+
