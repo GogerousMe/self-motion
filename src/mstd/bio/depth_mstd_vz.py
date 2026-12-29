@@ -151,6 +151,7 @@ class DepthModulatedMSTdVz:
         yaw_deg_s: np.ndarray,
         *,
         batch_size: int = 64,
+        top_k: int = 32,
     ) -> np.ndarray:
         """Compute instantaneous MSTd Vz population drive directly from MT firing rates.
 
@@ -193,7 +194,7 @@ class DepthModulatedMSTdVz:
 
         # Keep top-K active MT neurons per (t, site) to make exact Gaussian compatibility
         # summation L3-cache-resident (captures >99.99% of MT firing mass; 20x faster on CPU).
-        top_k = min(32, self.num_mt)
+        top_k = min(max(1, int(top_k)), self.num_mt)
 
         for s0 in range(0, T, batch_size):
             s1 = min(s0 + batch_size, T)
@@ -441,6 +442,7 @@ class DepthModulatedMSTdYaw:
         vz_m_s: np.ndarray,
         *,
         batch_size: int = 32,
+        top_k: int = 32,
     ) -> np.ndarray:
         """Compute instantaneous depth-coupled MSTd yaw drive from MT firing rates."""
         pop = np.asarray(mt_population, dtype=np.float32)
@@ -464,7 +466,7 @@ class DepthModulatedMSTdYaw:
         vels = self.velocities
         H = self.num_headings
         out = np.empty((T, H, self.num_yaws), dtype=np.float64)
-        top_k = min(32, self.num_mt)
+        top_k = min(max(1, int(top_k)), self.num_mt)
 
         # Rotational velocity offset per site and yaw neuron: (S, Y, 2)
         rot_term = self.rot_coeff[:, None, :] * yw[None, :, None]

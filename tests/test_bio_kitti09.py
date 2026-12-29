@@ -24,6 +24,8 @@ from mstd.bio import (  # noqa: E402
     DepthModulatedMSTdYaw,
     FeedforwardMT,
     MTConfig,
+    ReichardtMTConfig,
+    ReichardtV1ToMT,
     extract_hermite_v1_sites,
     retinotopic_grid,
 )
@@ -292,6 +294,7 @@ class TestBioKitti09(unittest.TestCase):
                 depth_dir=depth_dir,
                 out_dir=out_dir,
                 mode='full',
+                frontend='hermite_b7',
                 dynamics='instant',
                 verify_depth_hash=True,
                 verify_rgb_hash=True,
@@ -318,6 +321,53 @@ class TestBioKitti09(unittest.TestCase):
             # Verify all exported artifacts & checksums
             for fname in ('continuous.csv', 'comparison_groups.csv', 'config.json', 'summary.json', 'artifact.json', 'report.md', 'checksums.json'):
                 self.assertTrue((out_dir / fname).is_file(), f'Missing output artifact {fname}')
+
+    def test_reichardt_b8_fast_motion_and_zero_border_bias(self) -> None:
+        """Phase B8 3-frame Reichardt V1->MT recovers large 8.5 px/frame motion without aliasing."""
+        tex = _make_procedural_texture(77, sz=256)
+        H, W = 48, 160
+        yy, xx = np.meshgrid(np.arange(H, dtype=np.float64), np.arange(W, dtype=np.float64), indexing='ij')
+        u_true, v_true = 8.5, -1.5
+        clip = np.empty((5, H, W), dtype=np.uint8)
+        for t in range(5):
+            clip[t] = np.clip(np.round(_sample_tex(tex, xx - u_true * t, yy - v_true * t)), 0, 255).astype(np.uint8)
+
+        pts = retinotopic_grid(4, 6, x_bounds=(24, 136), y_bounds=(12, 36))
+        net = ReichardtV1ToMT(ReichardtMTConfig(rf_mode='cross5'))
+        pop = net.forward_sequence(clip, pts, np.array([1, 2, 3], dtype=np.int64))
+        self.assertEqual(pop.shape, (3, 24, net.num_neurons))
+        self.assertTrue(np.isfinite(pop).all() and (pop >= 0).all())
+        # Peak MT neuron must sit right at (8.5, -1.5) px/frame with zero aliasing!
+        top_v = net.velocities[pop[1].argmax(axis=-1)]
+        self.assertLess(abs(float(np.median(top_v[:, 0])) - u_true), 0.55)
+        self.assertLess(abs(float(np.median(top_v[:, 1])) - v_true), 0.55)
+
+    def test_end_to_end_kitti09_b8_accuracy_on_all_frames(self) -> None:
+        """Phase B8 3-frame evaluator recovers Vz & Yaw accurately on ALL frames including boundary frames!"""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            rgb_zip, poses_path, depth_dir = _build_synthetic_kitti_bundle(
+                tmp_dir, n_frames=11, vz_m_s=13.5, omega_deg_s=11.0, dt_s=0.104
+            )
+            out_dir = tmp_dir / 'out_b8'
+            res = eval_kitti09.run_kitti_bio_evaluation(
+                rgb_zip=rgb_zip,
+                poses_path=poses_path,
+                depth_dir=depth_dir,
+                out_dir=out_dir,
+                mode='full',
+                frontend='reichardt_b8',
+                rf_mode='cross5',
+                dynamics='instant',
+                verify_depth_hash=True,
+                verify_rgb_hash=True,
+            )
+            summary = res['summary']
+            self.assertEqual(summary['n'], 9)
+            self.assertEqual(summary['valid'], 9)
+            # Because B8 is strictly 3-frame, ALL 9/9 frames (including frame 1 and frame 9!) are accurate!
+            self.assertLess(summary['vz_mae'], 0.45, f"B8 Vz MAE too high: {summary['vz_mae']:.3f}")
+            self.assertLess(summary['omega_mae'], 0.45, f"B8 Yaw MAE too high: {summary['omega_mae']:.3f}")
 
 
 if __name__ == '__main__':

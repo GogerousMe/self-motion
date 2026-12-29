@@ -69,6 +69,8 @@ from mstd.bio import (  # noqa: E402
     MSTdConfig,
     MSTdPopulation,
     MTConfig,
+    ReichardtMTConfig,
+    ReichardtV1ToMT,
     SpikingMSTdConfig,
     SpikingPopulationLayer,
     extract_hermite_v1_sites,
@@ -355,6 +357,44 @@ def load_baseline_all_rows(csv_path: Path | None) -> List[dict]:
     return out
 
 
+def load_mstd4107_baseline_row() -> dict | None:
+    """Detect optional mainline mstd4107 KITTI 09 export in sibling exports/ for side-by-side table."""
+    for base in (ROOT, ROOT.parent / 'code'):
+        edir = base / 'exports'
+        if not edir.is_dir():
+            continue
+        cands = sorted(edir.glob('*kitti_09_mstd4107*full*/continuous.csv'))
+        if not cands:
+            continue
+        with cands[-1].open('r', encoding='utf-8-sig', newline='') as f:
+            rows = list(csv.DictReader(f))
+        if not rows:
+            continue
+        vz = np.array([float(r['vz']) for r in rows])
+        om = np.array([float(r['omega']) for r in rows])
+        vzg = np.array([float(r['vz_gt']) for r in rows])
+        omg = np.array([float(r['omega_gt']) for r in rows])
+        ms = np.array([float(r['compute_ms']) for r in rows])
+        ok = np.isfinite(vz) & np.isfinite(om)
+        if not ok.any():
+            continue
+        dv = vz[ok] - vzg[ok]
+        do = om[ok] - omg[ok]
+        return dict(
+            model='mstd4107_native (main)',
+            valid=int(ok.sum()),
+            frames=len(rows),
+            vz_mae=float(np.mean(np.abs(dv))),
+            vz_p95=float(np.percentile(np.abs(dv), 95)),
+            vz_bias=float(np.mean(dv)),
+            omega_mae=float(np.mean(np.abs(do))),
+            omega_p95=float(np.percentile(np.abs(do), 95)),
+            omega_bias=float(np.mean(do)),
+            compute_ms_p50=float(np.median(ms[ok])),
+        )
+    return None
+
+
 def run_kitti_bio_evaluation(
     *,
     rgb_zip: Path,
@@ -363,6 +403,9 @@ def run_kitti_bio_evaluation(
     out_dir: Path | None = None,
     mode: str = 'full',
     smoke_frames: int = 61,
+    frontend: str = 'reichardt_b8',
+    rf_mode: str = 'cross5',
+    mstd_top_k: int = 16,
     sigma_s: float = 3.6,
     radius_s: int | None = None,
     sigma_t: float = 1.35,
@@ -378,11 +421,15 @@ def run_kitti_bio_evaluation(
     """Execute end-to-end pure brain-inspired V1 -> MT -> MSTd evaluation on KITTI 09."""
     if mode not in ('smoke', 'full'):
         raise ValueError(f'Unsupported mode: {mode}')
+    if frontend not in ('reichardt_b8', 'hermite_b7'):
+        raise ValueError(f'Unsupported frontend: {frontend}')
     if dynamics not in ('instant', 'leaky', 'adaptive', 'shunting'):
         raise ValueError(f'Unsupported dynamics: {dynamics}')
 
+    is_b8 = frontend == 'reichardt_b8'
+    model_tag = 'bio_b8' if is_b8 else 'bio_b7'
     rs = int(round(3.5 * sigma_s)) if radius_s is None else int(radius_s)
-    rt = int(round(3.7 * sigma_t)) if radius_t is None else int(radius_t)
+    rt = 1 if is_b8 else (int(round(3.7 * sigma_t)) if radius_t is None else int(radius_t))
 
     seq = KittiSequence(rgb_zip, poses_path, camera=2)
     try:
@@ -396,7 +443,6 @@ def run_kitti_bio_evaluation(
         if mode == 'smoke':
             n_c = min(int(smoke_frames), len(all_centers))
             centers = all_centers[:n_c]
-            # Load only the frames needed for the smoke window plus temporal V1 halo.
             load_end = min(len(seq.frames), centers[-1] + rt + 2)
             load_indices = list(range(0, load_end))
         else:
@@ -409,18 +455,24 @@ def run_kitti_bio_evaluation(
 
         intr = scaled_intrinsics(seq.k, seq.size, (w_d, h_d))
         dt_med = float(np.median(np.diff(seq.times)))
-        vel_scale = float(sigma_s / sigma_t)
+        vel_scale = 1.0 if is_b8 else float(sigma_s / sigma_t)
 
         # 128 dense retinotopic columns uniformly tiling the interior visual field.
+        # Compact B8 Gabor RFs safely extend lower into y=38..41 (highest Vz radial leverage).
         x_lo = max(10, int(round(0.0875 * w_d)))
         x_hi = min(w_d - 11, int(round(0.90625 * w_d)))
-        y_lo = max(6, int(round(0.208 * h_d)))
-        y_hi = min(h_d - 7, int(round(0.771 * h_d)))
+        if is_b8:
+            y_lo = max(5, int(round(0.167 * h_d)))
+            y_hi = min(h_d - 5, int(round(0.854 * h_d)))
+        else:
+            y_lo = max(6, int(round(0.208 * h_d)))
+            y_hi = min(h_d - 7, int(round(0.771 * h_d)))
         pts = retinotopic_grid(8, 16, x_bounds=(x_lo, x_hi), y_bounds=(y_lo, y_hi))
 
         print(
-            f'[KITTI Bio B7] seq={seq.name} mode={mode} centers={len(centers)}/{len(all_centers)} '
-            f'canvas={w_d}x{h_d} dt_med={dt_med:.4f}s sigma_s={sigma_s} sigma_t={sigma_t} (scale={vel_scale:.2f})',
+            f'[KITTI {model_tag.upper()}] seq={seq.name} frontend={frontend} mode={mode} '
+            f'centers={len(centers)}/{len(all_centers)} canvas={w_d}x{h_d} dt_med={dt_med:.4f}s '
+            + (f'rf_mode={rf_mode}' if is_b8 else f'sigma_s={sigma_s} sigma_t={sigma_t} (scale={vel_scale:.2f})'),
             flush=True,
         )
 
@@ -443,33 +495,37 @@ def run_kitti_bio_evaluation(
             omega_gt[idx] = om_g
             dt_2f[idx] = dt_two
             time_s[idx] = float(seq.times[j])
-        # Exact physical conversion from per-frame V1/MT displacement to per-second rate
-        # using local frame cadence dt_j = 0.5 * (t_{j+1} - t_{j-1}).
         dt_ratio = dt_med / (0.5 * dt_2f)
 
-        # Gather Metric3D depth at the 128 retinotopic sites for every center frame.
         z_pts = np.empty((len(centers), len(pts)), dtype=np.float32)
         for idx, j in enumerate(centers):
             z_pts[idx] = depth_map[j][pts[:, 1], pts[:, 0]]
 
         # Pre-wire fixed biological V1 -> MT -> MSTd synaptic weights ONCE (outside per-frame compute_ms).
         t_init0 = time.perf_counter()
-        mt_cfg = MTConfig(
-            inner_max_px=1.60,
-            inner_grid_n=33,
-            outer_speeds_px=(2.0, 2.6, 3.4),
-            outer_dirs=20,
-            pooling_mode='subunit_2x2',
-            fi_kappa=200.0,
-            slow_prior=0.0,
-            opponent_weight=0.3,
-            lateral_sharpen_power=2.0,
-            unit_normal_plane=True,
-        )
-        mt = FeedforwardMT(mt_cfg)
-        vels_px_frame = mt.lattice.velocities * vel_scale
+        if is_b8:
+            b8_net = ReichardtV1ToMT(ReichardtMTConfig(rf_mode=rf_mode))
+            vels_px_frame = b8_net.velocities.astype(np.float64)
+            sig_u_mstd = 0.45
+            sig_v_mstd = 0.30
+        else:
+            mt_cfg = MTConfig(
+                inner_max_px=1.60,
+                inner_grid_n=33,
+                outer_speeds_px=(2.0, 2.6, 3.4),
+                outer_dirs=20,
+                pooling_mode='subunit_2x2',
+                fi_kappa=200.0,
+                slow_prior=0.0,
+                opponent_weight=0.3,
+                lateral_sharpen_power=2.0,
+                unit_normal_plane=True,
+            )
+            mt = FeedforwardMT(mt_cfg)
+            vels_px_frame = mt.lattice.velocities * vel_scale
+            sig_u_mstd = 0.22 * vel_scale
+            sig_v_mstd = 0.14 * vel_scale
 
-        # Pass-1 visual yaw initializer (0.5 deg/s spacing with parabolic sub-bin readout).
         mstd_yaw_vis = MSTdPopulation(
             pts,
             intr,
@@ -480,7 +536,7 @@ def run_kitti_bio_evaluation(
                 yaw_max_deg_s=35.0,
                 yaw_bins=141,
                 heading_angles_deg=(0.0,),
-                sigma_px_s=(0.22 * vel_scale) / dt_med,
+                sigma_px_s=sig_u_mstd / dt_med,
                 slow_half_speed_px=100.0,
                 dt_ms=1000.0 * dt_med,
                 tau_ms=1000.0 * dt_med,
@@ -499,8 +555,8 @@ def run_kitti_bio_evaluation(
                     vz_max_m_s=24.5,
                     vz_bins=251,
                     heading_angles_deg=(0.0,),
-                    sigma_px_step=0.22 * vel_scale,
-                    sigma_v_px_step=0.14 * vel_scale,
+                    sigma_px_step=sig_u_mstd,
+                    sigma_v_px_step=sig_v_mstd,
                     leverage_c50=0.05,
                     dt_ms=1000.0 * dt_med,
                     tau_ms=1000.0 * dt_med,
@@ -522,8 +578,8 @@ def run_kitti_bio_evaluation(
                     yaw_max_deg_s=35.0,
                     yaw_bins=351,
                     heading_angles_deg=(0.0,),
-                    sigma_px_step=0.22 * vel_scale,
-                    sigma_v_px_step=0.14 * vel_scale,
+                    sigma_px_step=sig_u_mstd,
+                    sigma_v_px_step=sig_v_mstd,
                     far_depth_c50_m=0.0,
                     dt_ms=1000.0 * dt_med,
                     tau_ms=1000.0 * dt_med,
@@ -540,39 +596,41 @@ def run_kitti_bio_evaluation(
 
         # 2. Pure biological V1 -> MT -> MSTd inference cascade (timed for per-frame compute_ms)
         t_pipe0 = time.perf_counter()
-
-        # Stage 1: Continuous anisotropic 3D Hermite-Gaussian V1
-        t_v1_0 = time.perf_counter()
-        v1_sites = extract_hermite_v1_sites(
-            gray_clip,
-            pts,
-            centers_arr,
-            step=1,
-            sigma=sigma_s,
-            radius=rs,
-            sigma_t=sigma_t,
-            radius_t=rt,
-            spatial_pad_mode='edge',
-            chunk_frames=chunk_frames,
-        )
-        t_v1_s = time.perf_counter() - t_v1_0
-
-        # Stage 2: Feedforward Simoncelli-Heeger Unit-Normal MT velocity population
-        t_mt_0 = time.perf_counter()
-        mt_pop = mt.forward(v1_sites, chunk_size=256)
-        t_mt_s = time.perf_counter() - t_mt_0
+        if is_b8:
+            t_v1mt0 = time.perf_counter()
+            mt_pop = b8_net.forward_sequence(gray_clip, pts, centers_arr)
+            t_v1_s = 0.0
+            t_mt_s = time.perf_counter() - t_v1mt0
+        else:
+            t_v1_0 = time.perf_counter()
+            v1_sites = extract_hermite_v1_sites(
+                gray_clip,
+                pts,
+                centers_arr,
+                step=1,
+                sigma=sigma_s,
+                radius=rs,
+                sigma_t=sigma_t,
+                radius_t=rt,
+                spatial_pad_mode='edge',
+                chunk_frames=chunk_frames,
+            )
+            t_v1_s = time.perf_counter() - t_v1_0
+            t_mt_0 = time.perf_counter()
+            mt_pop = mt.forward(v1_sites, chunk_size=256)
+            t_mt_s = time.perf_counter() - t_mt_0
 
         # Stage 3A (Pass 1): Pure visual feedforward Yaw MSTd -> Depth-modulated Vz MSTd
         t_mstd_0 = time.perf_counter()
         drive_yaw_p1 = mstd_yaw_vis.instantaneous_drive(mt_pop)
         omega_p1_inst, _ = mstd_yaw_vis.decode_yaw(drive_yaw_p1)
-        drive_vz_p1 = mstd_vz.instantaneous_drive(mt_pop, z_pts, omega_p1_inst)
+        drive_vz_p1 = mstd_vz.instantaneous_drive(mt_pop, z_pts, omega_p1_inst, top_k=mstd_top_k)
         vz_p1_inst = mstd_vz.decode_vz(drive_vz_p1)
 
         # Stage 3B (Pass 2): Reciprocal depth-modulated MSTd (Vz -> Yaw -> Vz)
-        drive_yaw_p2 = mstd_yaw_rec.instantaneous_drive(mt_pop, z_pts, vz_p1_inst)
+        drive_yaw_p2 = mstd_yaw_rec.instantaneous_drive(mt_pop, z_pts, vz_p1_inst, top_k=mstd_top_k)
         omega_p2_inst = mstd_yaw_rec.decode_yaw(drive_yaw_p2)
-        drive_vz_p2 = mstd_vz.instantaneous_drive(mt_pop, z_pts, omega_p2_inst)
+        drive_vz_p2 = mstd_vz.instantaneous_drive(mt_pop, z_pts, omega_p2_inst, top_k=mstd_top_k)
 
         # Primary selected dynamics readout (Pass 2 recurrent MSTd)
         act_yaw_primary = mstd_yaw_rec.integrate_sequence(drive_yaw_p2)
@@ -586,14 +644,14 @@ def run_kitti_bio_evaluation(
 
         print(
             f'  Pipeline done in {t_pipe_s:.2f}s ({ms_per_frame:.2f} ms/frame, init={t_init_s:.2f}s): '
-            f'V1={t_v1_s:.2f}s, MT={t_mt_s:.2f}s, MSTd={t_mstd_s:.2f}s',
+            f'V1+MT={t_v1_s + t_mt_s:.2f}s, MSTd={t_mstd_s:.2f}s',
             flush=True,
         )
 
         # Built-in dynamics & Pass-1 vs Pass-2 ablation (zero extra V1/MT cost!)
         variants: Dict[str, dict] = {}
         variants['pass1_visual_yaw_instant'] = score_predictions(
-            vz_p1_inst * dt_ratio, omega_p1_inst * dt_ratio, vz_gt, omega_gt, compute_ms, 'bio_b7_p1_inst'
+            vz_p1_inst * dt_ratio, omega_p1_inst * dt_ratio, vz_gt, omega_gt, compute_ms, f'{model_tag}_p1_inst'
         )[0]
         for dyn_name in ('instant', 'adaptive', 'leaky', 'shunting'):
             y_net = make_yaw_net(dyn_name)
@@ -601,7 +659,7 @@ def run_kitti_bio_evaluation(
             om_d = y_net.decode_yaw(y_net.integrate_sequence(drive_yaw_p2)) * dt_ratio
             vz_d = v_net.decode_vz(v_net.integrate_sequence(drive_vz_p2)) * dt_ratio
             variants[f'pass2_recurrent_{dyn_name}'] = score_predictions(
-                vz_d, om_d, vz_gt, omega_gt, compute_ms, f'bio_b7_p2_{dyn_name}'
+                vz_d, om_d, vz_gt, omega_gt, compute_ms, f'{model_tag}_p2_{dyn_name}'
             )[0]
 
         # Optional Stage 4: Co-driven Izhikevich E/I Spiking MSTd Minicolumn verification
@@ -668,12 +726,12 @@ def run_kitti_bio_evaluation(
             )
 
         # Primary 7-group metrics
-        group_rows = score_predictions(vz_primary, omega_primary, vz_gt, omega_gt, compute_ms, 'bio_b7')
+        group_rows = score_predictions(vz_primary, omega_primary, vz_gt, omega_gt, compute_ms, model_tag)
         all_row = group_rows[0]
 
         # Prepare output directory
         if out_dir is None:
-            out_dir = ROOT / 'outputs' / 'bio_kitti09' / f'{make_stamp()}__{seq.name}_bio_b7_{mode}__v01'
+            out_dir = ROOT / 'outputs' / 'bio_kitti09' / f'{make_stamp()}__{seq.name}_{model_tag}_{mode}__v01'
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -708,7 +766,10 @@ def run_kitti_bio_evaluation(
             sequence=seq.name,
             camera=seq.camera,
             mode=mode,
-            model='bio_b7',
+            model=model_tag,
+            frontend=frontend,
+            rf_mode=rf_mode if is_b8 else 'subunit_2x2',
+            mstd_top_k=int(mstd_top_k),
             input_size=list(seq.size),
             canvas_wh=[w_d, h_d],
             K=seq.k.tolist(),
@@ -752,15 +813,20 @@ def run_kitti_bio_evaluation(
         )
         (out_dir / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
 
-        # 4. Write report.md (including optional side-by-side comparison against 8 external baselines)
+        # 4. Write report.md (including optional side-by-side comparison against external + mainline baselines)
         base_csv = find_baseline_comparison_csv(baseline_csv)
         base_rows = load_baseline_all_rows(base_csv)
+        mstd4107_row = load_mstd4107_baseline_row()
+        if mstd4107_row is not None:
+            base_rows.append(mstd4107_row)
+        version_label = 'Bio-Vision B8' if is_b8 else 'Bio-Vision B7'
         lines = [
-            f'# KITTI 09 纯类脑模型（Bio-Vision B7）测试报告 ({mode})',
+            f'# KITTI 09 纯类脑模型（{version_label}）测试报告 ({mode})',
             '',
-            f'- 评估中心数：`{all_row["valid"]}/{all_row["frames"]}` (`mode={mode}`, `dynamics={dynamics}`)',
-            f'- 物理参数：`canvas={w_d}x{h_d}`, `dt_med={dt_med:.4f} s`, `sigma_s={sigma_s}`, `sigma_t={sigma_t}`, `128` 视网膜拓扑柱',
-            f'- CPU 单核耗时：`{ms_per_frame:.2f} ms/frame` (总神经前向 `{t_pipe_s:.2f} s`: V1 `{t_v1_s:.2f}s` + MT `{t_mt_s:.2f}s` + MSTd `{t_mstd_s:.2f}s`)',
+            f'- 评估中心数：`{all_row["valid"]}/{all_row["frames"]}` (`frontend={frontend}`, `mode={mode}`, `dynamics={dynamics}`)',
+            f'- 物理参数：`canvas={w_d}x{h_d}`, `dt_med={dt_med:.4f} s`, `128` 视网膜拓扑柱, '
+            + (f'`rf_mode={rf_mode}`, `mstd_top_k={mstd_top_k}`' if is_b8 else f'`sigma_s={sigma_s}`, `sigma_t={sigma_t}`'),
+            f'- CPU 耗时：`{ms_per_frame:.2f} ms/frame` (总神经前向 `{t_pipe_s:.2f} s`: V1+MT `{t_v1_s + t_mt_s:.2f}s` + MSTd `{t_mstd_s:.2f}s`)',
             '',
             '## 1. 分组误差明细（与 `score_kitti_compare_v01.py` 同口径）',
             '',
@@ -800,7 +866,7 @@ def run_kitti_bio_evaluation(
 
         if base_rows and mode == 'full':
             combined = list(base_rows) + [dict(
-                model='**Bio-Vision B7 (Ours, CPU)**',
+                model=f'**{version_label} (Ours, CPU)**',
                 valid=all_row['valid'],
                 frames=all_row['frames'],
                 vz_mae=all_row['vz_mae'],
@@ -814,7 +880,7 @@ def run_kitti_bio_evaluation(
             combined.sort(key=lambda r: r['vz_mae'])
             lines += [
                 '',
-                '## 4. 与 KITTI 09 八组外部基线并列对比',
+                '## 4. 与 KITTI 09 外部基线及主线并列对比',
                 '',
                 '| 方法 | 覆盖 | Vz MAE (m/s) | Vz P95 | Vz 偏差 | Yaw MAE (°/s) | Yaw P95 | 计算 P50 (ms) |',
                 '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
@@ -836,7 +902,7 @@ def run_kitti_bio_evaluation(
             parent_run_ids=[depth_parent_id] if depth_parent_id else [],
             stimulus_ids=[],
             input_paths=[str(rgb_zip), str(poses_path), str(depth_dir)],
-            notes='KITTI 09 pure brain-inspired V1->MT->MSTd evaluation (Bio-Vision B7)',
+            notes=f'KITTI 09 pure brain-inspired V1->MT->MSTd evaluation ({version_label})',
         )
         (out_dir / 'artifact.json').write_text(json.dumps(artifact_meta, indent=2), encoding='utf-8')
         checksums = {
@@ -846,7 +912,7 @@ def run_kitti_bio_evaluation(
         (out_dir / 'checksums.json').write_text(json.dumps(checksums, indent=2), encoding='utf-8')
 
         print(
-            f'\n[RESULT] Bio-Vision B7 ({mode}, {dynamics}): '
+            f'\n[RESULT] {version_label} ({mode}, {dynamics}): '
             f'Vz MAE={all_row["vz_mae"]:.3f} m/s (P95={all_row["vz_p95"]:.3f}, bias={all_row["vz_bias"]:+.3f}) | '
             f'Yaw MAE={all_row["omega_mae"]:.3f} deg/s (P95={all_row["omega_p95"]:.3f}, bias={all_row["omega_bias"]:+.3f}) | '
             f'{ms_per_frame:.2f} ms/frame (CPU)',
@@ -859,22 +925,25 @@ def run_kitti_bio_evaluation(
 
 
 def build_cli() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description='Evaluate Bio-Vision B7 on KITTI Odometry 09.')
+    p = argparse.ArgumentParser(description='Evaluate Bio-Vision B8/B7 on KITTI Odometry 09.')
     p.add_argument('--rgb-zip', type=Path, default=DEFAULT_RGB_ZIP, help='Path to KITTI 09.zip')
     p.add_argument('--poses', type=Path, default=DEFAULT_POSES, help='Path to KITTI 09.txt ground-truth poses')
     p.add_argument('--depth-dir', type=Path, default=DEFAULT_DEPTH_DIR, help='Path to Metric3D depth export directory')
     p.add_argument('--out-dir', type=Path, default=None, help='Optional explicit output directory')
     p.add_argument('--mode', choices=('smoke', 'full'), default='full', help='smoke (first 61 centers) or full (all 1,589)')
     p.add_argument('--smoke-frames', type=int, default=61, help='Number of centers in smoke mode')
-    p.add_argument('--sigma-s', type=float, default=3.6, help='Spatial Hermite-Gaussian V1 sigma on 160x48 canvas')
-    p.add_argument('--radius-s', type=int, default=None, help='Spatial kernel radius (default round(3.5*sigma_s))')
-    p.add_argument('--sigma-t', type=float, default=1.35, help='Temporal Hermite-Gaussian V1 sigma (frames)')
-    p.add_argument('--radius-t', type=int, default=None, help='Temporal kernel radius (default round(3.7*sigma_t))')
+    p.add_argument('--frontend', choices=('reichardt_b8', 'hermite_b7'), default='reichardt_b8', help='V1->MT frontend pathway')
+    p.add_argument('--rf-mode', choices=('cross5', 'point1', 'box9'), default='cross5', help='Spatial RF footprint for reichardt_b8')
+    p.add_argument('--mstd-top-k', type=int, default=16, help='Top-K active MT neurons per site in depth-modulated MSTd')
+    p.add_argument('--sigma-s', type=float, default=3.6, help='[hermite_b7] Spatial Hermite-Gaussian V1 sigma on 160x48')
+    p.add_argument('--radius-s', type=int, default=None, help='[hermite_b7] Spatial kernel radius')
+    p.add_argument('--sigma-t', type=float, default=1.35, help='[hermite_b7] Temporal Hermite-Gaussian V1 sigma (frames)')
+    p.add_argument('--radius-t', type=int, default=None, help='[hermite_b7] Temporal kernel radius')
     p.add_argument('--dynamics', choices=('instant', 'leaky', 'adaptive', 'shunting'), default='adaptive')
     p.add_argument('--with-spiking', action='store_true', help='Also run Izhikevich E/I spiking MSTd (3 seeds)')
     p.add_argument('--no-verify-depth-hash', action='store_true', help='Skip Metric3D checksum/K verification')
     p.add_argument('--verify-rgb-hash', action='store_true', help='Also verify 09.zip sha256 against depth config.json')
-    p.add_argument('--chunk-frames', type=int, default=256, help='Temporal chunk size for low-RAM V1 extraction')
+    p.add_argument('--chunk-frames', type=int, default=256, help='[hermite_b7] Temporal chunk size')
     p.add_argument('--baseline-csv', type=Path, default=None, help='Optional KITTI 09 comparison.csv for side-by-side table')
     return p
 
@@ -888,6 +957,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         out_dir=args.out_dir,
         mode=args.mode,
         smoke_frames=args.smoke_frames,
+        frontend=args.frontend,
+        rf_mode=args.rf_mode,
+        mstd_top_k=args.mstd_top_k,
         sigma_s=args.sigma_s,
         radius_s=args.radius_s,
         sigma_t=args.sigma_t,

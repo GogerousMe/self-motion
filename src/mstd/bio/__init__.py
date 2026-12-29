@@ -39,6 +39,12 @@ from .spiking_mstd import (
     SpikingMSTdConfig,
     SpikingPopulationLayer,
 )
+from .reichardt_mt import (
+    ReichardtMTConfig,
+    ReichardtV1ToMT,
+    build_halfpx_velocity_lattice,
+    build_v1_gabor_bank,
+)
 
 __all__ = [
     'MTConfig',
@@ -63,4 +69,8 @@ __all__ = [
     'DepthModulatedMSTdYaw',
     'SpikingMSTdConfig',
     'SpikingPopulationLayer',
+    'ReichardtMTConfig',
+    'ReichardtV1ToMT',
+    'build_v1_gabor_bank',
+    'build_halfpx_velocity_lattice',
 ]
