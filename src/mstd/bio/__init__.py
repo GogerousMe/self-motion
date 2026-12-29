@@ -32,6 +32,8 @@ from .mt_to_mstd import (
 from .depth_mstd_vz import (
     DepthMSTdVzConfig,
     DepthModulatedMSTdVz,
+    DepthMSTdYawConfig,
+    DepthModulatedMSTdYaw,
 )
 from .spiking_mstd import (
     SpikingMSTdConfig,
@@ -57,6 +59,8 @@ __all__ = [
     'build_mt_to_mstd_weights',
     'DepthMSTdVzConfig',
     'DepthModulatedMSTdVz',
+    'DepthMSTdYawConfig',
+    'DepthModulatedMSTdYaw',
     'SpikingMSTdConfig',
     'SpikingPopulationLayer',
 ]

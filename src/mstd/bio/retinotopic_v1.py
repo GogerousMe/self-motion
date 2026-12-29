@@ -206,11 +206,31 @@ def _hermite_v1_sequence(
     *,
     sigma: float = 1.50,
     radius: int = 6,
+    sigma_t: float | None = None,
+    radius_t: int | None = None,
+    spatial_pad_mode: str = 'constant',
     config: V1Config = V1Config(),
 ) -> np.ndarray:
-    """Continuous isotropic 3D Hermite-Gaussian V1 motion-energy population -> (T, 28, H, W) float32."""
+    """Continuous 3D Hermite-Gaussian V1 motion-energy population -> (T, 28, H, W) float32.
+
+    Supports isotropic (sigma_t=None -> sigma_t=sigma) and anisotropic magnocellular
+    spatiotemporal V1 channels (sigma_s > sigma_t, Simoncelli & Heeger 1998) whose
+    MT velocity-plane scale is exactly ``sigma / sigma_t`` px/frame per unit MT speed.
+    """
+    if spatial_pad_mode not in ('constant', 'edge'):
+        raise ValueError(f'Unsupported spatial_pad_mode: {spatial_pad_mode}')
+    st = sigma if sigma_t is None else float(sigma_t)
+    rt = radius if radius_t is None else int(radius_t)
     T, H, W = frames_float32.shape
-    ks = exact_hermite_kernels(sigma=sigma, radius=radius)
+    ks_s = exact_hermite_kernels(sigma=sigma, radius=radius)
+    ks_t = exact_hermite_kernels(sigma=st, radius=rt)
+    if st != sigma:
+        # Dimensionless Hermite normalization matched to the sigma=1.50 V1 operating point
+        # so Fourier derivative ratios satisfy (i * sigma_s * wx, i * sigma_s * wy, i * sigma_t * wt).
+        ks_s = {n: (ks_s[n] * np.float32((sigma / 1.50) ** n)) for n in range(4)}
+        ks_t = {n: (ks_t[n] * np.float32((st / 1.50) ** n)) for n in range(4)}
+
+    corr_s = _correlate_1d_edge if spatial_pad_mode == 'edge' else _correlate_1d
     edge = edge_maps(W, H, dtype=np.float32)[0]
     norm = np.asarray(NORM, dtype=np.float32).astype(np.float64)
     e64 = edge_maps(W, H, dtype=np.float64)[0]
@@ -219,11 +239,11 @@ def _hermite_v1_sequence(
 
     dirs = np.asarray(ORIENTATIONS, dtype=np.float32)
     base = np.zeros((T, 28, H, W), dtype=np.float32)
-    t_terms = {ot: _correlate_1d_edge(frames_float32, ks[ot], 0) for ot in range(4)}
+    t_terms = {ot: _correlate_1d_edge(frames_float32, ks_t[ot], 0) for ot in range(4)}
     for ot in range(4):
         for oy in range(4 - ot):
             ox = 3 - oy - ot
-            term = _correlate_1d(_correlate_1d(t_terms[ot], ks[ox], -1), ks[oy], -2)
+            term = corr_s(corr_s(t_terms[ot], ks_s[ox], -1), ks_s[oy], -2)
             coeff = (dirs[0] ** ox) * (dirs[1] ** oy) * (dirs[2] ** ot)
             mult = float(6 // factorial(ox) // factorial(oy) // factorial(ot))
             base += (term * np.float32(mult))[:, None, :, :] * coeff[None, :, None, None]
@@ -249,11 +269,17 @@ def extract_hermite_v1_sites(
     step: int = 1,
     sigma: float = 1.50,
     radius: int = 6,
+    sigma_t: float | None = None,
+    radius_t: int | None = None,
+    spatial_pad_mode: str = 'constant',
+    chunk_frames: int | None = None,
     config: V1Config = V1Config(),
 ) -> np.ndarray:
     """Extract continuous 3D Hermite-Gaussian V1 3x3 patches at arbitrary retinotopic sites.
 
     Returns float32 array of shape (len(center_frames), S, 9, 28).
+    When ``chunk_frames`` is set, long sequences are processed in overlapping temporal
+    windows with ``radius_t`` halo so peak memory stays bounded with identical outputs.
     """
     pts = np.asarray(points_160, dtype=np.int64)
     grid_off = np.array([(dx, dy) for dy in (-2, 0, 2) for dx in (-2, 0, 2)], dtype=np.int64)
@@ -262,12 +288,46 @@ def extract_hermite_v1_sites(
     gray = np.asarray(gray_clip, dtype=np.float32) / np.float32(255.0)
     c_idx = np.asarray(center_frames, dtype=np.int64)
     out = np.empty((len(c_idx), len(pts), 9, 28), dtype=np.float32)
+    rt = radius if radius_t is None else int(radius_t)
+
     for phase in range(step):
         sel = np.flatnonzero((c_idx % step) == phase)
         if not len(sel):
             continue
-        r_seq = _hermite_v1_sequence(gray[phase::step], sigma=sigma, radius=radius, config=config)
+        sub_gray = gray[phase::step]
         t_local = c_idx[sel] // step
-        gathered = r_seq[t_local][:, :, cy_s, cx_s]
-        out[sel] = np.moveaxis(gathered, 1, -1)
+        T_sub = len(sub_gray)
+        if chunk_frames is None or chunk_frames <= 0 or T_sub <= chunk_frames:
+            r_seq = _hermite_v1_sequence(
+                sub_gray,
+                sigma=sigma,
+                radius=radius,
+                sigma_t=sigma_t,
+                radius_t=radius_t,
+                spatial_pad_mode=spatial_pad_mode,
+                config=config,
+            )
+            gathered = r_seq[t_local][:, :, cy_s, cx_s]
+            out[sel] = np.moveaxis(gathered, 1, -1)
+        else:
+            for t0 in range(0, T_sub, chunk_frames):
+                t1 = min(t0 + chunk_frames, T_sub)
+                in_chunk = (t_local >= t0) & (t_local < t1)
+                if not in_chunk.any():
+                    continue
+                lo = max(0, t0 - rt)
+                hi = min(T_sub, t1 + rt)
+                r_win = _hermite_v1_sequence(
+                    sub_gray[lo:hi],
+                    sigma=sigma,
+                    radius=radius,
+                    sigma_t=sigma_t,
+                    radius_t=radius_t,
+                    spatial_pad_mode=spatial_pad_mode,
+                    config=config,
+                )
+                sel_c = sel[in_chunk]
+                tl_c = t_local[in_chunk] - lo
+                gathered = r_win[tl_c][:, :, cy_s, cx_s]
+                out[sel_c] = np.moveaxis(gathered, 1, -1)
     return out
