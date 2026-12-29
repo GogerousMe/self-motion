@@ -34,6 +34,11 @@ class DepthMSTdVzConfig:
     sigma_v_px_step: float | None = None
     # Optional bilateral (left/right hemifield) callosal divisive balance before MSTd summation.
     bilateral_balance: bool = False
+    # Smooth lower-visual-field (ground-plane) retinotopic magnification (Previc 1990; Matthis et al. 2018).
+    # ventral_base_weight=1.0 is uniform; <1.0 smoothly emphasizes lower visual field (y > cy).
+    ventral_base_weight: float = 1.0
+    ventral_transition_px: float = 4.0
+    ventral_center_offset_px: float = 1.5
     # Minimum radial leverage (px/step per m/s) half-saturation so foveal FOE sites do not flatten tuning.
     leverage_c50: float = 0.03
     # Temporal smoothing on Vz population (ms); 0 = instantaneous readout.
@@ -41,8 +46,12 @@ class DepthMSTdVzConfig:
     tau_ms: float = 26.0
     # Optional local lateral dendritic Gaussian smoothing over Vz bins before peak readout (0.0 = off).
     readout_smooth_sigma_bins: float = 0.0
-    # Dynamics mode: 'instant', 'leaky', or 'shunting'.
+    # Dynamics mode: 'instant', 'leaky', 'shunting', or 'adaptive' (discrepancy-gated conductance).
     dynamics: str = 'leaky'
+    # Adaptive discrepancy-gated conductance parameters (used when dynamics='adaptive').
+    tau_fast_ms: float = 14.0
+    tau_slow_ms: float = 90.0
+    adaptive_power: float = 2.5
     baseline_inhibition: float = 0.80
     shunting_gain: float = 2.5
     shunting_recurrent: float = 0.30
@@ -61,7 +70,11 @@ class DepthMSTdVzConfig:
             raise ValueError('sigma_v_px_step must be positive when set')
         if self.readout_smooth_sigma_bins < 0:
             raise ValueError('readout_smooth_sigma_bins must be >= 0')
-        if self.dynamics not in ('instant', 'leaky', 'shunting'):
+        if not 0.0 <= self.ventral_base_weight <= 1.0 or self.ventral_transition_px <= 0:
+            raise ValueError('Invalid ventral magnification parameters')
+        if self.tau_fast_ms <= 0 or self.tau_slow_ms < self.tau_fast_ms or self.adaptive_power <= 0:
+            raise ValueError('Invalid adaptive conductance parameters')
+        if self.dynamics not in ('instant', 'leaky', 'shunting', 'adaptive'):
             raise ValueError(f'Unsupported dynamics mode: {self.dynamics}')
 
     def vz_grid(self) -> np.ndarray:
@@ -107,6 +120,16 @@ class DepthModulatedMSTdVz:
         x, y = xy[:, 0], xy[:, 1]
         self._left_mask = x < 0.0
         self._right_mask = ~self._left_mask
+        # Smooth ventral (lower-visual-field) retinotopic synaptic magnification weight per column: (S,)
+        if self.config.ventral_base_weight < 1.0:
+            y_px = pts[:, 1]
+            y_mid = c[1] + self.config.ventral_center_offset_px
+            sig_v = 1.0 / (1.0 + np.exp(-(y_px - y_mid) / self.config.ventral_transition_px))
+            self.retinal_weight = (
+                self.config.ventral_base_weight + (1.0 - self.config.ventral_base_weight) * sig_v
+            ).astype(np.float32)
+        else:
+            self.retinal_weight = np.ones(self.num_sites, dtype=np.float32)
 
         # Unit radial translation sensitivity per heading h (before 1/Z depth modulation): (H, S, 2)
         foe_x = np.tan(np.deg2rad(self.heading_grid))  # (H,)
@@ -189,9 +212,11 @@ class DepthModulatedMSTdVz:
             for hi in range(H):
                 # Depth-modulated radial slope a_p = radial_coeff_h[hi] / Z_p: (B, S, 2)
                 a_b = self.radial_coeff_h[hi][None, :, :] * inv_z[:, :, None]
-                # Radial leverage gate: foveal/far sites with tiny a_p contribute less flat background.
+                # Radial leverage gate * ventral-visual-field synaptic magnification.
                 lev_sq = (a_b * a_b).sum(axis=-1)  # (B, S)
-                site_gain = lev_sq / (lev_sq + c50_sq) if cfg.leverage_c50 > 0 else np.ones_like(lev_sq)
+                site_gain = (
+                    lev_sq / (lev_sq + c50_sq) if cfg.leverage_c50 > 0 else np.ones_like(lev_sq)
+                ) * self.retinal_weight[None, :]
 
                 # Predicted velocity for each Vz neuron: (B, S, V, 2)
                 pred = a_b[:, :, None, :] * vz[None, None, :, None] + r_b[:, :, None, :]
@@ -232,6 +257,25 @@ class DepthModulatedMSTdVz:
             out[0] = x[0]
             for t in range(1, T):
                 if is_contiguous(t):
+                    out[t] = decay * out[t - 1] + (1.0 - decay) * x[t]
+                else:
+                    out[t] = x[t]
+            return out
+
+        if cfg.dynamics == 'adaptive':
+            # Discrepancy-gated conductance integration (Grossberg 1973; Rao & Ballard 1999):
+            # steady velocity -> high local supra-threshold peak overlap -> smooth tau_slow;
+            # acceleration/deceleration -> shifted peak -> low overlap -> rapid tau_fast reset.
+            out[0] = x[0]
+            for t in range(1, T):
+                if is_contiguous(t):
+                    a_c = out[t - 1].max(axis=0) if x.ndim == 3 else out[t - 1]
+                    d_c = x[t].max(axis=0) if x.ndim == 3 else x[t]
+                    a_pos = np.maximum(a_c - 0.90 * float(a_c.max()), 0.0)
+                    d_pos = np.maximum(d_c - 0.90 * float(d_c.max()), 0.0)
+                    ov = float(np.dot(a_pos, d_pos) / max(np.linalg.norm(a_pos) * np.linalg.norm(d_pos), 1e-12))
+                    tau_eff = cfg.tau_fast_ms + (cfg.tau_slow_ms - cfg.tau_fast_ms) * (max(ov, 0.0) ** cfg.adaptive_power)
+                    decay = float(np.exp(-cfg.dt_ms / tau_eff))
                     out[t] = decay * out[t - 1] + (1.0 - decay) * x[t]
                 else:
                     out[t] = x[t]

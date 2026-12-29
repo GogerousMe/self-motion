@@ -19,8 +19,10 @@ from .causal_v1 import (
     causal_gamma_kernels,
 )
 from .retinotopic_v1 import (
-    retinotopic_grid,
+    exact_hermite_kernels,
     extract_dense_v1_sites,
+    extract_hermite_v1_sites,
+    retinotopic_grid,
 )
 from .mt_to_mstd import (
     MSTdConfig,
@@ -46,6 +48,10 @@ __all__ = [
     'CausalV1Config',
     'CausalMotionEnergyV1',
     'causal_gamma_kernels',
+    'retinotopic_grid',
+    'extract_dense_v1_sites',
+    'exact_hermite_kernels',
+    'extract_hermite_v1_sites',
     'MSTdConfig',
     'MSTdPopulation',
     'build_mt_to_mstd_weights',

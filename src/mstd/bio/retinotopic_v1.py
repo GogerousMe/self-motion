@@ -161,3 +161,113 @@ def extract_dense_v1_sites(
             gathered = r_seq[t_local][:, :, cy_s, cx_s]
             out[sel] = np.moveaxis(gathered, 1, -1)
     return out
+
+
+def exact_hermite_kernels(sigma: float = 1.50, radius: int = 6) -> dict[int, np.ndarray]:
+    """Continuous 1D Hermite-Gaussian V1 simple-cell derivative kernels G^(0..3) (Young 1987; Simoncelli & Heeger 1998).
+
+    Using radius >= 4 * sigma eliminates discrete finite-difference sin(omega) warping so
+    Fourier derivative ratios equal (i * omega)^n across the full velocity range.
+    """
+    if sigma <= 0 or radius < 2:
+        raise ValueError('sigma must be positive and radius >= 2')
+    x = np.arange(-radius, radius + 1, dtype=np.float64)
+    g = np.exp(-0.5 * (x / sigma) ** 2) / (np.sqrt(2.0 * np.pi) * sigma)
+    s2 = sigma * sigma
+    k0 = g
+    k1 = (x / s2) * g
+    k2 = ((x * x - s2) / (s2 * s2)) * g
+    k2 = k2 - (k2.sum() / k0.sum()) * k0
+    k3 = ((x * x * x - 3.0 * s2 * x) / (s2 * s2 * s2)) * g
+    return {
+        0: k0.astype(np.float32),
+        1: k1.astype(np.float32),
+        2: k2.astype(np.float32),
+        3: k3.astype(np.float32),
+    }
+
+
+def _correlate_1d_edge(arr: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndarray:
+    k = np.asarray(kernel, dtype=arr.dtype)
+    radius = len(k) // 2
+    pad = [(0, 0)] * arr.ndim
+    pad[axis] = (radius, radius)
+    padded = np.pad(arr, pad, mode='edge')
+    out = np.zeros_like(arr)
+    for i, w in enumerate(k):
+        sl = [slice(None)] * arr.ndim
+        sl[axis] = slice(i, i + arr.shape[axis])
+        out += padded[tuple(sl)] * w
+    return out
+
+
+def _hermite_v1_sequence(
+    frames_float32: np.ndarray,
+    *,
+    sigma: float = 1.50,
+    radius: int = 6,
+    config: V1Config = V1Config(),
+) -> np.ndarray:
+    """Continuous isotropic 3D Hermite-Gaussian V1 motion-energy population -> (T, 28, H, W) float32."""
+    T, H, W = frames_float32.shape
+    ks = exact_hermite_kernels(sigma=sigma, radius=radius)
+    edge = edge_maps(W, H, dtype=np.float32)[0]
+    norm = np.asarray(NORM, dtype=np.float32).astype(np.float64)
+    e64 = edge_maps(W, H, dtype=np.float64)[0]
+    support = _correlate_1d(_correlate_1d(e64 * e64, norm, -1), norm, -2)
+    comp = ((norm.sum() ** 2) / support).astype(np.float64)
+
+    dirs = np.asarray(ORIENTATIONS, dtype=np.float32)
+    base = np.zeros((T, 28, H, W), dtype=np.float32)
+    t_terms = {ot: _correlate_1d_edge(frames_float32, ks[ot], 0) for ot in range(4)}
+    for ot in range(4):
+        for oy in range(4 - ot):
+            ox = 3 - oy - ot
+            term = _correlate_1d(_correlate_1d(t_terms[ot], ks[ox], -1), ks[oy], -2)
+            coeff = (dirs[0] ** ox) * (dirs[1] ** oy) * (dirs[2] ** ot)
+            mult = float(6 // factorial(ox) // factorial(oy) // factorial(ot))
+            base += (term * np.float32(mult))[:, None, :, :] * coeff[None, :, None, None]
+
+    linear = base * edge[None, None, :, :]
+    scaled = (linear.astype(np.float64) * config.linear_gain).astype(np.float32)
+    rectified = ((scaled.astype(np.float64) ** 2) * config.rect_gain).astype(np.float32)
+    pop = rectified.mean(axis=1)
+    pop = _correlate_1d(_correlate_1d(pop, NORM, -1), NORM, -2) * np.float32(config.norm_strength)
+    pop = (pop.astype(np.float64) * comp[None, :, :]).astype(np.float32)
+    rates = (
+        (rectified * np.float32(config.complex_gain)).astype(np.float64)
+        / (pop[:, None, :, :].astype(np.float64) + config.c50 ** 2)
+    ).astype(np.float32)
+    return np.maximum(rates, np.float32(0.0))
+
+
+def extract_hermite_v1_sites(
+    gray_clip: np.ndarray,
+    points_160: np.ndarray,
+    center_frames: np.ndarray,
+    *,
+    step: int = 1,
+    sigma: float = 1.50,
+    radius: int = 6,
+    config: V1Config = V1Config(),
+) -> np.ndarray:
+    """Extract continuous 3D Hermite-Gaussian V1 3x3 patches at arbitrary retinotopic sites.
+
+    Returns float32 array of shape (len(center_frames), S, 9, 28).
+    """
+    pts = np.asarray(points_160, dtype=np.int64)
+    grid_off = np.array([(dx, dy) for dy in (-2, 0, 2) for dx in (-2, 0, 2)], dtype=np.int64)
+    xy = pts[:, None, :] + grid_off[None, :, :]
+    cx_s, cy_s = xy[..., 0], xy[..., 1]
+    gray = np.asarray(gray_clip, dtype=np.float32) / np.float32(255.0)
+    c_idx = np.asarray(center_frames, dtype=np.int64)
+    out = np.empty((len(c_idx), len(pts), 9, 28), dtype=np.float32)
+    for phase in range(step):
+        sel = np.flatnonzero((c_idx % step) == phase)
+        if not len(sel):
+            continue
+        r_seq = _hermite_v1_sequence(gray[phase::step], sigma=sigma, radius=radius, config=config)
+        t_local = c_idx[sel] // step
+        gathered = r_seq[t_local][:, :, cy_s, cx_s]
+        out[sel] = np.moveaxis(gathered, 1, -1)
+    return out

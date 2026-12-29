@@ -69,6 +69,9 @@ class MTConfig:
     # Within-MT recurrent lateral winner-take-most competition exponent (1.0 = off).
     # Preserves each site's total firing mass (confidence) while sharpening velocity tuning.
     lateral_sharpen_power: float = 1.0
+    # Simoncelli & Heeger (1998) exact unit-normal velocity-plane normalization:
+    # divides out-of-plane energy by (u^2 + v^2 + 1) so isotropic noise has uniform floor across speed.
+    unit_normal_plane: bool = False
 
     def __post_init__(self) -> None:
         if self.inner_grid_n < 3 or self.inner_grid_n % 2 != 1:
@@ -215,6 +218,8 @@ class FeedforwardMT:
         self.config = config or MTConfig()
         self.lattice = VelocityLattice(self.config)
         w_tot, w_err = build_steerable_v1_to_mt_weights(self.lattice.velocities, orientations)
+        if self.config.unit_normal_plane:
+            w_err = w_err / (1.0 + self.lattice.speed_sq[:, None])
         self.w_tot = w_tot.astype(np.float32)       # (28,)
         self.w_err = w_err.astype(np.float32)       # (M, 28)
         self.speed_sq = self.lattice.speed_sq.astype(np.float32)
