@@ -406,6 +406,9 @@ def run_kitti_bio_evaluation(
     frontend: str = 'reichardt_b8',
     rf_mode: str = 'cross5',
     mstd_top_k: int = 16,
+    outer_u_max_px: float = 16.0,
+    vz_max_m_s: float = 32.5,
+    yaw_max_deg_s: float = 45.0,
     sigma_s: float = 3.6,
     radius_s: int | None = None,
     sigma_t: float = 1.35,
@@ -504,7 +507,7 @@ def run_kitti_bio_evaluation(
         # Pre-wire fixed biological V1 -> MT -> MSTd synaptic weights ONCE (outside per-frame compute_ms).
         t_init0 = time.perf_counter()
         if is_b8:
-            b8_net = ReichardtV1ToMT(ReichardtMTConfig(rf_mode=rf_mode))
+            b8_net = ReichardtV1ToMT(ReichardtMTConfig(rf_mode=rf_mode, outer_u_max_px=float(outer_u_max_px)))
             vels_px_frame = b8_net.velocities.astype(np.float64)
             sig_u_mstd = 0.45
             sig_v_mstd = 0.30
@@ -526,15 +529,22 @@ def run_kitti_bio_evaluation(
             sig_u_mstd = 0.22 * vel_scale
             sig_v_mstd = 0.14 * vel_scale
 
+        # Preserve exact 0.1 m/s Vz bin spacing and 0.2 deg/s (0.5 deg/s Pass-1) Yaw bin spacing.
+        vz_max = float(vz_max_m_s)
+        vz_bins = int(round((vz_max - (-0.5)) / 0.1)) + 1
+        yaw_max = float(yaw_max_deg_s)
+        yaw_bins_p1 = int(round((2.0 * yaw_max) / 0.5)) + 1
+        yaw_bins_p2 = int(round((2.0 * yaw_max) / 0.2)) + 1
+
         mstd_yaw_vis = MSTdPopulation(
             pts,
             intr,
             vels_px_frame,
             native_to_restored_px_s=1.0 / dt_med,
             config=MSTdConfig(
-                yaw_min_deg_s=-35.0,
-                yaw_max_deg_s=35.0,
-                yaw_bins=141,
+                yaw_min_deg_s=-yaw_max,
+                yaw_max_deg_s=yaw_max,
+                yaw_bins=yaw_bins_p1,
                 heading_angles_deg=(0.0,),
                 sigma_px_s=sig_u_mstd / dt_med,
                 slow_half_speed_px=100.0,
@@ -552,8 +562,8 @@ def run_kitti_bio_evaluation(
                 dt_s=dt_med,
                 config=DepthMSTdVzConfig(
                     vz_min_m_s=-0.5,
-                    vz_max_m_s=24.5,
-                    vz_bins=251,
+                    vz_max_m_s=vz_max,
+                    vz_bins=vz_bins,
                     heading_angles_deg=(0.0,),
                     sigma_px_step=sig_u_mstd,
                     sigma_v_px_step=sig_v_mstd,
@@ -574,9 +584,9 @@ def run_kitti_bio_evaluation(
                 vels_px_frame,
                 dt_s=dt_med,
                 config=DepthMSTdYawConfig(
-                    yaw_min_deg_s=-35.0,
-                    yaw_max_deg_s=35.0,
-                    yaw_bins=351,
+                    yaw_min_deg_s=-yaw_max,
+                    yaw_max_deg_s=yaw_max,
+                    yaw_bins=yaw_bins_p2,
                     heading_angles_deg=(0.0,),
                     sigma_px_step=sig_u_mstd,
                     sigma_v_px_step=sig_v_mstd,
@@ -770,6 +780,9 @@ def run_kitti_bio_evaluation(
             frontend=frontend,
             rf_mode=rf_mode if is_b8 else 'subunit_2x2',
             mstd_top_k=int(mstd_top_k),
+            outer_u_max_px=float(outer_u_max_px),
+            vz_max_m_s=float(vz_max),
+            yaw_max_deg_s=float(yaw_max),
             input_size=list(seq.size),
             canvas_wh=[w_d, h_d],
             K=seq.k.tolist(),
@@ -814,14 +827,14 @@ def run_kitti_bio_evaluation(
         (out_dir / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
 
         # 4. Write report.md (including optional side-by-side comparison against external + mainline baselines)
-        base_csv = find_baseline_comparison_csv(baseline_csv)
+        base_csv = find_baseline_comparison_csv(baseline_csv) if seq.name == 'kitti_09' or baseline_csv is not None else None
         base_rows = load_baseline_all_rows(base_csv)
-        mstd4107_row = load_mstd4107_baseline_row()
+        mstd4107_row = load_mstd4107_baseline_row() if seq.name == 'kitti_09' else None
         if mstd4107_row is not None:
             base_rows.append(mstd4107_row)
         version_label = 'Bio-Vision B8' if is_b8 else 'Bio-Vision B7'
         lines = [
-            f'# KITTI 09 纯类脑模型（{version_label}）测试报告 ({mode})',
+            f'# {seq.name.upper()} 纯类脑模型（{version_label}）测试报告 ({mode})',
             '',
             f'- 评估中心数：`{all_row["valid"]}/{all_row["frames"]}` (`frontend={frontend}`, `mode={mode}`, `dynamics={dynamics}`)',
             f'- 物理参数：`canvas={w_d}x{h_d}`, `dt_med={dt_med:.4f} s`, `128` 视网膜拓扑柱, '
@@ -935,6 +948,9 @@ def build_cli() -> argparse.ArgumentParser:
     p.add_argument('--frontend', choices=('reichardt_b8', 'hermite_b7'), default='reichardt_b8', help='V1->MT frontend pathway')
     p.add_argument('--rf-mode', choices=('cross5', 'point1', 'box9'), default='cross5', help='Spatial RF footprint for reichardt_b8')
     p.add_argument('--mstd-top-k', type=int, default=16, help='Top-K active MT neurons per site in depth-modulated MSTd')
+    p.add_argument('--outer-u-max', type=float, default=16.0, help='[reichardt_b8] Outer horizontal MT speed range (px/frame)')
+    p.add_argument('--vz-max', type=float, default=32.5, help='Maximum MSTd Vz preference (m/s, covers highway seq 01)')
+    p.add_argument('--yaw-max', type=float, default=45.0, help='Maximum |Yaw| MSTd preference (deg/s, covers urban 90-deg turns)')
     p.add_argument('--sigma-s', type=float, default=3.6, help='[hermite_b7] Spatial Hermite-Gaussian V1 sigma on 160x48')
     p.add_argument('--radius-s', type=int, default=None, help='[hermite_b7] Spatial kernel radius')
     p.add_argument('--sigma-t', type=float, default=1.35, help='[hermite_b7] Temporal Hermite-Gaussian V1 sigma (frames)')
@@ -960,6 +976,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         frontend=args.frontend,
         rf_mode=args.rf_mode,
         mstd_top_k=args.mstd_top_k,
+        outer_u_max_px=args.outer_u_max,
+        vz_max_m_s=args.vz_max,
+        yaw_max_deg_s=args.yaw_max,
         sigma_s=args.sigma_s,
         radius_s=args.radius_s,
         sigma_t=args.sigma_t,

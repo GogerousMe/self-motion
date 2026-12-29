@@ -30,6 +30,7 @@ from mstd.bio import (  # noqa: E402
     retinotopic_grid,
 )
 import eval_kitti09  # noqa: E402
+import eval_kitti_suite  # noqa: E402
 
 try:
     import cv2 as cv
@@ -87,6 +88,7 @@ def _sample_tex(tex: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
 def _build_synthetic_kitti_bundle(
     tmp_dir: Path,
     *,
+    seq_id: str = '09',
     n_frames: int = 21,
     vz_m_s: float = 10.0,
     omega_deg_s: float = 8.0,
@@ -149,20 +151,20 @@ def _build_synthetic_kitti_bundle(
     poses_cam0 = np.zeros((n_frames, 12), dtype=np.float64)
     depths = np.zeros((n_frames, h_d, w_d), dtype=np.float32)
 
-    rgb_zip = tmp_dir / '09.zip'
-    poses_path = tmp_dir / '09.txt'
-    depth_dir = tmp_dir / 'metric3d_depth'
+    rgb_zip = tmp_dir / f'{seq_id}.zip'
+    poses_path = tmp_dir / f'{seq_id}.txt'
+    depth_dir = tmp_dir / f'20261229_000000_000000__kitti_{seq_id}_metric3d_full__v01'
     depth_dir.mkdir(parents=True, exist_ok=True)
 
     with zipfile.ZipFile(rgb_zip, 'w', compression=zipfile.ZIP_STORED) as zf:
         calib_txt = f"P2: {' '.join(f'{v:.12e}' for v in p2.ravel())}\n"
-        zf.writestr('09/calib.txt', calib_txt)
-        zf.writestr('09/times.txt', '\n'.join(f'{t:.6f}' for t in times) + '\n')
+        zf.writestr(f'{seq_id}/calib.txt', calib_txt)
+        zf.writestr(f'{seq_id}/times.txt', '\n'.join(f'{t:.6f}' for t in times) + '\n')
         for i in range(n_frames):
             img_nat, _ = raycast(rx_nat, ry_nat, pos_x, pos_z, yaw)
             _, dep_d = raycast(rx_d, ry_d, pos_x, pos_z, yaw)
             depths[i] = dep_d
-            zf.writestr(f'09/image_2/{i:06d}.png', _encode_png(img_nat))
+            zf.writestr(f'{seq_id}/image_2/{i:06d}.png', _encode_png(img_nat))
 
             # Construct cam2 pose, then subtract cam2 offset to store cam0 pose in 09.txt!
             cy, sy = np.cos(yaw), np.sin(yaw)
@@ -181,7 +183,7 @@ def _build_synthetic_kitti_bundle(
     # Write Metric3D depth export directory matching kitti_compare_v01.py schema
     np.savez(depth_dir / 'depth.npz', frames=np.arange(n_frames, dtype=np.int64), depth=depths)
     cfg = dict(
-        sequence='kitti_09',
+        sequence=f'kitti_{seq_id}',
         camera=2,
         mode='full',
         input_size=[w_nat, h_nat],
@@ -368,6 +370,34 @@ class TestBioKitti09(unittest.TestCase):
             # Because B8 is strictly 3-frame, ALL 9/9 frames (including frame 1 and frame 9!) are accurate!
             self.assertLess(summary['vz_mae'], 0.45, f"B8 Vz MAE too high: {summary['vz_mae']:.3f}")
             self.assertLess(summary['omega_mae'], 0.45, f"B8 Yaw MAE too high: {summary['omega_mae']:.3f}")
+
+    def test_kitti_suite_batch_highway_and_sharp_urban_turn(self) -> None:
+        """Multi-sequence suite runner handles highway speed (22 m/s) and sharp urban turn (36 deg/s) with zero clipping."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            _build_synthetic_kitti_bundle(tmp_dir, seq_id='01', n_frames=5, vz_m_s=22.0, omega_deg_s=0.0, dt_s=0.104)
+            _build_synthetic_kitti_bundle(tmp_dir, seq_id='00', n_frames=5, vz_m_s=6.0, omega_deg_s=36.0, dt_s=0.104)
+            out_root = tmp_dir / 'suite_out'
+            res = eval_kitti_suite.run_kitti_suite(
+                seqs=['01', '00'],
+                rgb_dir=tmp_dir,
+                poses_dir=tmp_dir,
+                exports_dir=tmp_dir,
+                out_root=out_root,
+                mode='full',
+                frontend='reichardt_b8',
+                rf_mode='point1',
+                dynamics='instant',
+                verify_depth_hash=True,
+            )
+            seqs = {r['sequence']: r for r in res['summary']['sequences']}
+            self.assertIn('kitti_01', seqs)
+            self.assertIn('kitti_00', seqs)
+            # Highway 22 m/s (above old 24.5/13px ceiling risk) and urban 36 deg/s (above old 35 deg/s ceiling!)
+            self.assertLess(seqs['kitti_01']['vz_mae'], 1.2, f"Highway Vz failed: {seqs['kitti_01']}")
+            self.assertLess(seqs['kitti_00']['omega_mae'], 1.5, f"Urban sharp turn Yaw failed: {seqs['kitti_00']}")
+            self.assertTrue((out_root / 'suite_summary.csv').is_file())
+            self.assertTrue((out_root / 'suite_report.md').is_file())
 
 
 if __name__ == '__main__':
