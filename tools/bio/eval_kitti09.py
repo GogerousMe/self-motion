@@ -71,8 +71,10 @@ from mstd.bio import (  # noqa: E402
     MTConfig,
     ReichardtMTConfig,
     ReichardtV1ToMT,
+    SpikingCortexB82Config,
     SpikingMSTdConfig,
     SpikingPopulationLayer,
+    UnifiedSpikingCortexB82,
     extract_hermite_v1_sites,
     retinotopic_grid,
 )
@@ -424,15 +426,16 @@ def run_kitti_bio_evaluation(
     """Execute end-to-end pure brain-inspired V1 -> MT -> MSTd evaluation on KITTI 09."""
     if mode not in ('smoke', 'full'):
         raise ValueError(f'Unsupported mode: {mode}')
-    if frontend not in ('reichardt_b8', 'hermite_b7'):
+    if frontend not in ('spiking_b82', 'reichardt_b8', 'hermite_b7'):
         raise ValueError(f'Unsupported frontend: {frontend}')
     if dynamics not in ('instant', 'leaky', 'adaptive', 'shunting'):
         raise ValueError(f'Unsupported dynamics: {dynamics}')
 
+    is_b82 = frontend == 'spiking_b82'
     is_b8 = frontend == 'reichardt_b8'
-    model_tag = 'bio_b8' if is_b8 else 'bio_b7'
+    model_tag = 'bio_b82' if is_b82 else ('bio_b8' if is_b8 else 'bio_b7')
     rs = int(round(3.5 * sigma_s)) if radius_s is None else int(radius_s)
-    rt = 1 if is_b8 else (int(round(3.7 * sigma_t)) if radius_t is None else int(radius_t))
+    rt = 1 if (is_b8 or is_b82) else (int(round(3.7 * sigma_t)) if radius_t is None else int(radius_t))
 
     seq = KittiSequence(rgb_zip, poses_path, camera=2)
     try:
@@ -464,7 +467,7 @@ def run_kitti_bio_evaluation(
         # Compact B8 Gabor RFs safely extend lower into y=38..41 (highest Vz radial leverage).
         x_lo = max(10, int(round(0.0875 * w_d)))
         x_hi = min(w_d - 11, int(round(0.90625 * w_d)))
-        if is_b8:
+        if is_b8 or is_b82:
             y_lo = max(5, int(round(0.167 * h_d)))
             y_hi = min(h_d - 5, int(round(0.854 * h_d)))
         else:
@@ -475,7 +478,11 @@ def run_kitti_bio_evaluation(
         print(
             f'[KITTI {model_tag.upper()}] seq={seq.name} frontend={frontend} mode={mode} '
             f'centers={len(centers)}/{len(all_centers)} canvas={w_d}x{h_d} dt_med={dt_med:.4f}s '
-            + (f'rf_mode={rf_mode}' if is_b8 else f'sigma_s={sigma_s} sigma_t={sigma_t} (scale={vel_scale:.2f})'),
+            + (
+                f'all_spiking={with_spiking or is_b82}'
+                if is_b82
+                else (f'rf_mode={rf_mode}' if is_b8 else f'sigma_s={sigma_s} sigma_t={sigma_t} (scale={vel_scale:.2f})')
+            ),
             flush=True,
         )
 
@@ -504,236 +511,320 @@ def run_kitti_bio_evaluation(
         for idx, j in enumerate(centers):
             z_pts[idx] = depth_map[j][pts[:, 1], pts[:, 0]]
 
-        # Pre-wire fixed biological V1 -> MT -> MSTd synaptic weights ONCE (outside per-frame compute_ms).
-        t_init0 = time.perf_counter()
-        if is_b8:
-            b8_net = ReichardtV1ToMT(ReichardtMTConfig(rf_mode=rf_mode, outer_u_max_px=float(outer_u_max_px)))
-            vels_px_frame = b8_net.velocities.astype(np.float64)
-            sig_u_mstd = 0.45
-            sig_v_mstd = 0.30
-        else:
-            mt_cfg = MTConfig(
-                inner_max_px=1.60,
-                inner_grid_n=33,
-                outer_speeds_px=(2.0, 2.6, 3.4),
-                outer_dirs=20,
-                pooling_mode='subunit_2x2',
-                fi_kappa=200.0,
-                slow_prior=0.0,
-                opponent_weight=0.3,
-                lateral_sharpen_power=2.0,
-                unit_normal_plane=True,
+        # Branch for Unified All-Spiking B8.2 (strictly causal, exact Heeger, ON/OFF LIF V1 -> LIF MT -> Izhikevich MSTd)
+        if is_b82:
+            t_init0 = time.perf_counter()
+            b82_cfg = SpikingCortexB82Config(
+                spiking_v1=True,
+                spiking_mt=True,
+                spiking_mstd=True,
+                mstd_top_k=int(mstd_top_k),
+                seed=42,
             )
-            mt = FeedforwardMT(mt_cfg)
-            vels_px_frame = mt.lattice.velocities * vel_scale
-            sig_u_mstd = 0.22 * vel_scale
-            sig_v_mstd = 0.14 * vel_scale
+            cortex = UnifiedSpikingCortexB82(b82_cfg)
+            delay_f = cortex.delay_frames(dt_med)
+            t_init_s = time.perf_counter() - t_init0
 
-        # Preserve exact 0.1 m/s Vz bin spacing and 0.2 deg/s (0.5 deg/s Pass-1) Yaw bin spacing.
-        vz_max = float(vz_max_m_s)
-        vz_bins = int(round((vz_max - (-0.5)) / 0.1)) + 1
-        yaw_max = float(yaw_max_deg_s)
-        yaw_bins_p1 = int(round((2.0 * yaw_max) / 0.5)) + 1
-        yaw_bins_p2 = int(round((2.0 * yaw_max) / 0.2)) + 1
+            # Strictly causal midpoint depth 0.5 * (Z(t - delay) + Z(t))
+            z_mid = np.empty_like(z_pts)
+            for idx, j in enumerate(centers):
+                j_prev = max(0, j - delay_f)
+                if j_prev in depth_map:
+                    z_mid[idx] = 0.5 * (depth_map[j_prev][pts[:, 1], pts[:, 0]] + z_pts[idx])
+                else:
+                    z_mid[idx] = z_pts[idx]
 
-        mstd_yaw_vis = MSTdPopulation(
-            pts,
-            intr,
-            vels_px_frame,
-            native_to_restored_px_s=1.0 / dt_med,
-            config=MSTdConfig(
-                yaw_min_deg_s=-yaw_max,
-                yaw_max_deg_s=yaw_max,
-                yaw_bins=yaw_bins_p1,
-                heading_angles_deg=(0.0,),
-                sigma_px_s=sig_u_mstd / dt_med,
-                slow_half_speed_px=100.0,
-                dt_ms=1000.0 * dt_med,
-                tau_ms=1000.0 * dt_med,
-                dynamics='leaky',
-            ),
-        )
-
-        def make_vz_net(dyn: str) -> DepthModulatedMSTdVz:
-            return DepthModulatedMSTdVz(
-                pts,
-                intr,
-                vels_px_frame,
-                dt_s=dt_med,
-                config=DepthMSTdVzConfig(
-                    vz_min_m_s=-0.5,
-                    vz_max_m_s=vz_max,
-                    vz_bins=vz_bins,
-                    heading_angles_deg=(0.0,),
-                    sigma_px_step=sig_u_mstd,
-                    sigma_v_px_step=sig_v_mstd,
-                    leverage_c50=0.05,
-                    dt_ms=1000.0 * dt_med,
-                    tau_ms=1000.0 * dt_med,
-                    dynamics=dyn,
-                    tau_fast_ms=35.0,
-                    tau_slow_ms=115.0,
-                    adaptive_power=2.5,
-                ),
-            )
-
-        def make_yaw_net(dyn: str) -> DepthModulatedMSTdYaw:
-            return DepthModulatedMSTdYaw(
-                pts,
-                intr,
-                vels_px_frame,
-                dt_s=dt_med,
-                config=DepthMSTdYawConfig(
-                    yaw_min_deg_s=-yaw_max,
-                    yaw_max_deg_s=yaw_max,
-                    yaw_bins=yaw_bins_p2,
-                    heading_angles_deg=(0.0,),
-                    sigma_px_step=sig_u_mstd,
-                    sigma_v_px_step=sig_v_mstd,
-                    far_depth_c50_m=0.0,
-                    dt_ms=1000.0 * dt_med,
-                    tau_ms=1000.0 * dt_med,
-                    dynamics=dyn,
-                    tau_fast_ms=35.0,
-                    tau_slow_ms=115.0,
-                    adaptive_power=2.5,
-                ),
-            )
-
-        mstd_vz = make_vz_net(dynamics)
-        mstd_yaw_rec = make_yaw_net(dynamics)
-        t_init_s = time.perf_counter() - t_init0
-
-        # 2. Pure biological V1 -> MT -> MSTd inference cascade (timed for per-frame compute_ms)
-        t_pipe0 = time.perf_counter()
-        if is_b8:
+            t_pipe0 = time.perf_counter()
             t_v1mt0 = time.perf_counter()
-            mt_pop = b8_net.forward_sequence(gray_clip, pts, centers_arr)
+            pop0, pop1, v1mt_tel = cortex.forward_v1_mt_sequence(gray_clip, pts, centers_arr, delay=delay_f)
             t_v1_s = 0.0
             t_mt_s = time.perf_counter() - t_v1mt0
-        else:
-            t_v1_0 = time.perf_counter()
-            v1_sites = extract_hermite_v1_sites(
-                gray_clip,
+
+            t_mstd_0 = time.perf_counter()
+            mstd_res = cortex.run_mstd(
+                pop0,
+                pop1,
+                z_mid,
                 pts,
-                centers_arr,
-                step=1,
-                sigma=sigma_s,
-                radius=rs,
-                sigma_t=sigma_t,
-                radius_t=rt,
-                spatial_pad_mode='edge',
-                chunk_frames=chunk_frames,
+                intr,
+                delay_dt_s=dt_med * delay_f,
+                frame_dt_s=dt_med,
+                vz_max_m_s=float(vz_max_m_s),
+                yaw_max_deg_s=float(yaw_max_deg_s),
+                dynamics=dynamics,
             )
-            t_v1_s = time.perf_counter() - t_v1_0
-            t_mt_0 = time.perf_counter()
-            mt_pop = mt.forward(v1_sites, chunk_size=256)
-            t_mt_s = time.perf_counter() - t_mt_0
+            t_mstd_s = time.perf_counter() - t_mstd_0
+            t_pipe_s = time.perf_counter() - t_pipe0
+            ms_per_frame = 1000.0 * t_pipe_s / max(len(centers), 1)
+            compute_ms = np.full(len(centers), ms_per_frame, dtype=np.float64)
 
-        # Stage 3A (Pass 1): Pure visual feedforward Yaw MSTd -> Depth-modulated Vz MSTd
-        t_mstd_0 = time.perf_counter()
-        drive_yaw_p1 = mstd_yaw_vis.instantaneous_drive(mt_pop)
-        omega_p1_inst, _ = mstd_yaw_vis.decode_yaw(drive_yaw_p1)
-        drive_vz_p1 = mstd_vz.instantaneous_drive(mt_pop, z_pts, omega_p1_inst, top_k=mstd_top_k)
-        vz_p1_inst = mstd_vz.decode_vz(drive_vz_p1)
+            # Exact causal per-frame dt ratio using strictly past interval (t_j - t_{j-delay})
+            dt_causal = np.array([seq.times[j] - seq.times[max(0, j - delay_f)] for j in centers], dtype=np.float64)
+            dt_ratio_b82 = (dt_med * delay_f) / np.maximum(dt_causal, 1e-6)
 
-        # Stage 3B (Pass 2): Reciprocal depth-modulated MSTd (Vz -> Yaw -> Vz)
-        drive_yaw_p2 = mstd_yaw_rec.instantaneous_drive(mt_pop, z_pts, vz_p1_inst, top_k=mstd_top_k)
-        omega_p2_inst = mstd_yaw_rec.decode_yaw(drive_yaw_p2)
-        drive_vz_p2 = mstd_vz.instantaneous_drive(mt_pop, z_pts, omega_p2_inst, top_k=mstd_top_k)
+            omega_primary = mstd_res['omega_spiking'] * dt_ratio_b82
+            vz_primary = mstd_res['vz_spiking'] * dt_ratio_b82
+            omega_rate_ref = mstd_res['omega_rate'] * dt_ratio_b82
+            vz_rate_ref = mstd_res['vz_rate'] * dt_ratio_b82
 
-        # Primary selected dynamics readout (Pass 2 recurrent MSTd)
-        act_yaw_primary = mstd_yaw_rec.integrate_sequence(drive_yaw_p2)
-        act_vz_primary = mstd_vz.integrate_sequence(drive_vz_p2)
-        omega_primary = mstd_yaw_rec.decode_yaw(act_yaw_primary) * dt_ratio
-        vz_primary = mstd_vz.decode_vz(act_vz_primary) * dt_ratio
-        t_mstd_s = time.perf_counter() - t_mstd_0
-        t_pipe_s = time.perf_counter() - t_pipe0
-        ms_per_frame = 1000.0 * t_pipe_s / max(len(centers), 1)
-        compute_ms = np.full(len(centers), ms_per_frame, dtype=np.float64)
-
-        print(
-            f'  Pipeline done in {t_pipe_s:.2f}s ({ms_per_frame:.2f} ms/frame, init={t_init_s:.2f}s): '
-            f'V1+MT={t_v1_s + t_mt_s:.2f}s, MSTd={t_mstd_s:.2f}s',
-            flush=True,
-        )
-
-        # Built-in dynamics & Pass-1 vs Pass-2 ablation (zero extra V1/MT cost!)
-        variants: Dict[str, dict] = {}
-        variants['pass1_visual_yaw_instant'] = score_predictions(
-            vz_p1_inst * dt_ratio, omega_p1_inst * dt_ratio, vz_gt, omega_gt, compute_ms, f'{model_tag}_p1_inst'
-        )[0]
-        for dyn_name in ('instant', 'adaptive', 'leaky', 'shunting'):
-            y_net = make_yaw_net(dyn_name)
-            v_net = make_vz_net(dyn_name)
-            om_d = y_net.decode_yaw(y_net.integrate_sequence(drive_yaw_p2)) * dt_ratio
-            vz_d = v_net.decode_vz(v_net.integrate_sequence(drive_vz_p2)) * dt_ratio
-            variants[f'pass2_recurrent_{dyn_name}'] = score_predictions(
-                vz_d, om_d, vz_gt, omega_gt, compute_ms, f'{model_tag}_p2_{dyn_name}'
-            )[0]
-
-        # Optional Stage 4: Co-driven Izhikevich E/I Spiking MSTd Minicolumn verification
-        spiking_summary = None
-        if with_spiking:
-            print(f'  Running Izhikevich E/I Spiking MSTd ({len(spiking_seeds)} seeds)...', flush=True)
-            spk_yaw_maes, spk_vz_maes, spk_y_hz, spk_v_hz = [], [], [], []
-            spk_y_preds, spk_v_preds = [], []
-            for sd in spiking_seeds:
-                sy_layer = SpikingPopulationLayer(
-                    drive_yaw_p2.shape[1:],
-                    SpikingMSTdConfig(
-                        frame_ms=52,
-                        dt_ms=1.0,
-                        substeps=4,
-                        seed=int(sd),
-                        baseline_inhibition=0.82,
-                        trace_tau_ms=45.0,
-                        readout_smooth_sigma_bins=1.5,
-                        minicolumn_size=10,
-                    ),
-                )
-                tr_y, tel_y = sy_layer.run_sequence(drive_yaw_p2)
-                om_spk = sy_layer.decode_1d_peak(tr_y, mstd_yaw_rec.yaw_grid) * dt_ratio
-
-                sv_layer = SpikingPopulationLayer(
-                    drive_vz_p2.shape[1:],
-                    SpikingMSTdConfig(
-                        frame_ms=52,
-                        dt_ms=1.0,
-                        substeps=4,
-                        seed=int(sd) + 100,
-                        baseline_inhibition=0.80,
-                        trace_tau_ms=45.0,
-                        readout_smooth_sigma_bins=1.5,
-                        minicolumn_size=20,
-                    ),
-                )
-                tr_v, tel_v = sv_layer.run_sequence(drive_vz_p2)
-                vz_spk = sv_layer.decode_1d_peak(tr_v, mstd_vz.vz_grid) * dt_ratio
-
-                spk_y_preds.append(om_spk)
-                spk_v_preds.append(vz_spk)
-                spk_yaw_maes.append(float(np.mean(np.abs(om_spk - omega_gt))))
-                spk_vz_maes.append(float(np.mean(np.abs(vz_spk - vz_gt))))
-                spk_y_hz.append(float(tel_y['mean_exc_hz']))
-                spk_v_hz.append(float(tel_v['mean_exc_hz']))
-
-            spiking_summary = dict(
-                seeds=list(spiking_seeds),
-                yaw_col10_mae_mean=float(np.mean(spk_yaw_maes)),
-                yaw_col10_mae_std=float(np.std(spk_yaw_maes)),
-                yaw_mean_exc_hz=float(np.mean(spk_y_hz)),
-                vz_col20_mae_mean=float(np.mean(spk_vz_maes)),
-                vz_col20_mae_std=float(np.std(spk_vz_maes)),
-                vz_mean_exc_hz=float(np.mean(spk_v_hz)),
-            )
+            mtel = mstd_res['mstd_telemetry']
             print(
-                f'  Spiking MSTd: Vz={spiking_summary["vz_col20_mae_mean"]:.3f}±{spiking_summary["vz_col20_mae_std"]:.3f} m/s '
-                f'({spiking_summary["vz_mean_exc_hz"]:.1f} Hz), '
-                f'Yaw={spiking_summary["yaw_col10_mae_mean"]:.3f}±{spiking_summary["yaw_col10_mae_std"]:.3f} deg/s '
-                f'({spiking_summary["yaw_mean_exc_hz"]:.1f} Hz)',
+                f'  B8.2 All-Spiking done in {t_pipe_s:.2f}s ({ms_per_frame:.2f} ms/frame): '
+                f'V1+MT={t_mt_s:.2f}s, MSTd={t_mstd_s:.2f}s | '
+                f'Hz(V1={v1mt_tel["v1_mean_hz"]:.1f}, MT={v1mt_tel["mt_mean_hz"]:.2f}/{v1mt_tel["mt_peak_hz"]:.0f}, '
+                f'MSTd_Yaw={mtel["yaw"]["mean_exc_hz"]:.1f}, MSTd_Vz={mtel["vz"]["mean_exc_hz"]:.1f})',
                 flush=True,
             )
+            variants: Dict[str, dict] = {
+                'all_spiking_v1_mt_mstd': score_predictions(vz_primary, omega_primary, vz_gt, omega_gt, compute_ms, 'bio_b82_all_spk')[0],
+                'spiking_v1_mt_rate_mstd': score_predictions(vz_rate_ref, omega_rate_ref, vz_gt, omega_gt, compute_ms, 'bio_b82_rate_mstd')[0],
+            }
+            spiking_summary = dict(
+                all_spiking_full_snn=True,
+                seeds=[42],
+                v1_mean_hz=v1mt_tel['v1_mean_hz'],
+                v1_peak_hz=v1mt_tel['v1_peak_hz'],
+                mt_mean_hz=v1mt_tel['mt_mean_hz'],
+                mt_peak_hz=v1mt_tel['mt_peak_hz'],
+                total_v1_spikes=v1mt_tel['total_v1_spikes'],
+                total_mt_spikes=v1mt_tel['total_mt_spikes'],
+                yaw_col10_mae_mean=float(np.mean(np.abs(omega_primary - omega_gt))),
+                yaw_col10_mae_std=0.0,
+                yaw_mean_exc_hz=float(mtel['yaw']['mean_exc_hz']),
+                vz_col20_mae_mean=float(np.mean(np.abs(vz_primary - vz_gt))),
+                vz_col20_mae_std=0.0,
+                vz_mean_exc_hz=float(mtel['vz']['mean_exc_hz']),
+            )
+            vz_max = float(vz_max_m_s)
+            yaw_max = float(yaw_max_deg_s)
+        else:
+            # Pre-wire fixed biological V1 -> MT -> MSTd synaptic weights ONCE (outside per-frame compute_ms).
+            t_init0 = time.perf_counter()
+            if is_b8:
+                b8_net = ReichardtV1ToMT(ReichardtMTConfig(rf_mode=rf_mode, outer_u_max_px=float(outer_u_max_px)))
+                vels_px_frame = b8_net.velocities.astype(np.float64)
+                sig_u_mstd = 0.45
+                sig_v_mstd = 0.30
+            else:
+                mt_cfg = MTConfig(
+                    inner_max_px=1.60,
+                    inner_grid_n=33,
+                    outer_speeds_px=(2.0, 2.6, 3.4),
+                    outer_dirs=20,
+                    pooling_mode='subunit_2x2',
+                    fi_kappa=200.0,
+                    slow_prior=0.0,
+                    opponent_weight=0.3,
+                    lateral_sharpen_power=2.0,
+                    unit_normal_plane=True,
+                )
+                mt = FeedforwardMT(mt_cfg)
+                vels_px_frame = mt.lattice.velocities * vel_scale
+                sig_u_mstd = 0.22 * vel_scale
+                sig_v_mstd = 0.14 * vel_scale
+
+            # Preserve exact 0.1 m/s Vz bin spacing and 0.2 deg/s (0.5 deg/s Pass-1) Yaw bin spacing.
+            vz_max = float(vz_max_m_s)
+            vz_bins = int(round((vz_max - (-0.5)) / 0.1)) + 1
+            yaw_max = float(yaw_max_deg_s)
+            yaw_bins_p1 = int(round((2.0 * yaw_max) / 0.5)) + 1
+            yaw_bins_p2 = int(round((2.0 * yaw_max) / 0.2)) + 1
+
+            mstd_yaw_vis = MSTdPopulation(
+                pts,
+                intr,
+                vels_px_frame,
+                native_to_restored_px_s=1.0 / dt_med,
+                config=MSTdConfig(
+                    yaw_min_deg_s=-yaw_max,
+                    yaw_max_deg_s=yaw_max,
+                    yaw_bins=yaw_bins_p1,
+                    heading_angles_deg=(0.0,),
+                    sigma_px_s=sig_u_mstd / dt_med,
+                    slow_half_speed_px=100.0,
+                    dt_ms=1000.0 * dt_med,
+                    tau_ms=1000.0 * dt_med,
+                    dynamics='leaky',
+                ),
+            )
+
+            def make_vz_net(dyn: str) -> DepthModulatedMSTdVz:
+                return DepthModulatedMSTdVz(
+                    pts,
+                    intr,
+                    vels_px_frame,
+                    dt_s=dt_med,
+                    config=DepthMSTdVzConfig(
+                        vz_min_m_s=-0.5,
+                        vz_max_m_s=vz_max,
+                        vz_bins=vz_bins,
+                        heading_angles_deg=(0.0,),
+                        sigma_px_step=sig_u_mstd,
+                        sigma_v_px_step=sig_v_mstd,
+                        leverage_c50=0.05,
+                        dt_ms=1000.0 * dt_med,
+                        tau_ms=1000.0 * dt_med,
+                        dynamics=dyn,
+                        tau_fast_ms=35.0,
+                        tau_slow_ms=115.0,
+                        adaptive_power=2.5,
+                    ),
+                )
+
+            def make_yaw_net(dyn: str) -> DepthModulatedMSTdYaw:
+                return DepthModulatedMSTdYaw(
+                    pts,
+                    intr,
+                    vels_px_frame,
+                    dt_s=dt_med,
+                    config=DepthMSTdYawConfig(
+                        yaw_min_deg_s=-yaw_max,
+                        yaw_max_deg_s=yaw_max,
+                        yaw_bins=yaw_bins_p2,
+                        heading_angles_deg=(0.0,),
+                        sigma_px_step=sig_u_mstd,
+                        sigma_v_px_step=sig_v_mstd,
+                        far_depth_c50_m=0.0,
+                        dt_ms=1000.0 * dt_med,
+                        tau_ms=1000.0 * dt_med,
+                        dynamics=dyn,
+                        tau_fast_ms=35.0,
+                        tau_slow_ms=115.0,
+                        adaptive_power=2.5,
+                    ),
+                )
+
+            mstd_vz = make_vz_net(dynamics)
+            mstd_yaw_rec = make_yaw_net(dynamics)
+            t_init_s = time.perf_counter() - t_init0
+
+            # 2. Pure biological V1 -> MT -> MSTd inference cascade (timed for per-frame compute_ms)
+            t_pipe0 = time.perf_counter()
+            if is_b8:
+                t_v1mt0 = time.perf_counter()
+                mt_pop = b8_net.forward_sequence(gray_clip, pts, centers_arr)
+                t_v1_s = 0.0
+                t_mt_s = time.perf_counter() - t_v1mt0
+            else:
+                t_v1_0 = time.perf_counter()
+                v1_sites = extract_hermite_v1_sites(
+                    gray_clip,
+                    pts,
+                    centers_arr,
+                    step=1,
+                    sigma=sigma_s,
+                    radius=rs,
+                    sigma_t=sigma_t,
+                    radius_t=rt,
+                    spatial_pad_mode='edge',
+                    chunk_frames=chunk_frames,
+                )
+                t_v1_s = time.perf_counter() - t_v1_0
+                t_mt_0 = time.perf_counter()
+                mt_pop = mt.forward(v1_sites, chunk_size=256)
+                t_mt_s = time.perf_counter() - t_mt_0
+
+            # Stage 3A (Pass 1): Pure visual feedforward Yaw MSTd -> Depth-modulated Vz MSTd
+            t_mstd_0 = time.perf_counter()
+            drive_yaw_p1 = mstd_yaw_vis.instantaneous_drive(mt_pop)
+            omega_p1_inst, _ = mstd_yaw_vis.decode_yaw(drive_yaw_p1)
+            drive_vz_p1 = mstd_vz.instantaneous_drive(mt_pop, z_pts, omega_p1_inst, top_k=mstd_top_k)
+            vz_p1_inst = mstd_vz.decode_vz(drive_vz_p1)
+
+            # Stage 3B (Pass 2): Reciprocal depth-modulated MSTd (Vz -> Yaw -> Vz)
+            drive_yaw_p2 = mstd_yaw_rec.instantaneous_drive(mt_pop, z_pts, vz_p1_inst, top_k=mstd_top_k)
+            omega_p2_inst = mstd_yaw_rec.decode_yaw(drive_yaw_p2)
+            drive_vz_p2 = mstd_vz.instantaneous_drive(mt_pop, z_pts, omega_p2_inst, top_k=mstd_top_k)
+
+            # Primary selected dynamics readout (Pass 2 recurrent MSTd)
+            act_yaw_primary = mstd_yaw_rec.integrate_sequence(drive_yaw_p2)
+            act_vz_primary = mstd_vz.integrate_sequence(drive_vz_p2)
+            omega_primary = mstd_yaw_rec.decode_yaw(act_yaw_primary) * dt_ratio
+            vz_primary = mstd_vz.decode_vz(act_vz_primary) * dt_ratio
+            t_mstd_s = time.perf_counter() - t_mstd_0
+            t_pipe_s = time.perf_counter() - t_pipe0
+            ms_per_frame = 1000.0 * t_pipe_s / max(len(centers), 1)
+            compute_ms = np.full(len(centers), ms_per_frame, dtype=np.float64)
+
+            print(
+                f'  Pipeline done in {t_pipe_s:.2f}s ({ms_per_frame:.2f} ms/frame, init={t_init_s:.2f}s): '
+                f'V1+MT={t_v1_s + t_mt_s:.2f}s, MSTd={t_mstd_s:.2f}s',
+                flush=True,
+            )
+
+            # Built-in dynamics & Pass-1 vs Pass-2 ablation (zero extra V1/MT cost!)
+            variants = {}
+            variants['pass1_visual_yaw_instant'] = score_predictions(
+                vz_p1_inst * dt_ratio, omega_p1_inst * dt_ratio, vz_gt, omega_gt, compute_ms, f'{model_tag}_p1_inst'
+            )[0]
+            for dyn_name in ('instant', 'adaptive', 'leaky', 'shunting'):
+                y_net = make_yaw_net(dyn_name)
+                v_net = make_vz_net(dyn_name)
+                om_d = y_net.decode_yaw(y_net.integrate_sequence(drive_yaw_p2)) * dt_ratio
+                vz_d = v_net.decode_vz(v_net.integrate_sequence(drive_vz_p2)) * dt_ratio
+                variants[f'pass2_recurrent_{dyn_name}'] = score_predictions(
+                    vz_d, om_d, vz_gt, omega_gt, compute_ms, f'{model_tag}_p2_{dyn_name}'
+                )[0]
+
+            # Optional Stage 4: Co-driven Izhikevich E/I Spiking MSTd Minicolumn verification
+            spiking_summary = None
+            if with_spiking:
+                print(f'  Running Izhikevich E/I Spiking MSTd ({len(spiking_seeds)} seeds)...', flush=True)
+                spk_yaw_maes, spk_vz_maes, spk_y_hz, spk_v_hz = [], [], [], []
+                for sd in spiking_seeds:
+                    sy_layer = SpikingPopulationLayer(
+                        drive_yaw_p2.shape[1:],
+                        SpikingMSTdConfig(
+                            frame_ms=52,
+                            dt_ms=1.0,
+                            substeps=4,
+                            seed=int(sd),
+                            baseline_inhibition=0.82,
+                            trace_tau_ms=45.0,
+                            readout_smooth_sigma_bins=1.5,
+                            minicolumn_size=10,
+                        ),
+                    )
+                    tr_y, tel_y = sy_layer.run_sequence(drive_yaw_p2)
+                    om_spk = sy_layer.decode_1d_peak(tr_y, mstd_yaw_rec.yaw_grid) * dt_ratio
+
+                    sv_layer = SpikingPopulationLayer(
+                        drive_vz_p2.shape[1:],
+                        SpikingMSTdConfig(
+                            frame_ms=52,
+                            dt_ms=1.0,
+                            substeps=4,
+                            seed=int(sd) + 100,
+                            baseline_inhibition=0.80,
+                            trace_tau_ms=45.0,
+                            readout_smooth_sigma_bins=1.5,
+                            minicolumn_size=20,
+                        ),
+                    )
+                    tr_v, tel_v = sv_layer.run_sequence(drive_vz_p2)
+                    vz_spk = sv_layer.decode_1d_peak(tr_v, mstd_vz.vz_grid) * dt_ratio
+
+                    spk_yaw_maes.append(float(np.mean(np.abs(om_spk - omega_gt))))
+                    spk_vz_maes.append(float(np.mean(np.abs(vz_spk - vz_gt))))
+                    spk_y_hz.append(float(tel_y['mean_exc_hz']))
+                    spk_v_hz.append(float(tel_v['mean_exc_hz']))
+
+                spiking_summary = dict(
+                    seeds=list(spiking_seeds),
+                    yaw_col10_mae_mean=float(np.mean(spk_yaw_maes)),
+                    yaw_col10_mae_std=float(np.std(spk_yaw_maes)),
+                    yaw_mean_exc_hz=float(np.mean(spk_y_hz)),
+                    vz_col20_mae_mean=float(np.mean(spk_vz_maes)),
+                    vz_col20_mae_std=float(np.std(spk_vz_maes)),
+                    vz_mean_exc_hz=float(np.mean(spk_v_hz)),
+                )
+                print(
+                    f'  Spiking MSTd: Vz={spiking_summary["vz_col20_mae_mean"]:.3f}±{spiking_summary["vz_col20_mae_std"]:.3f} m/s '
+                    f'({spiking_summary["vz_mean_exc_hz"]:.1f} Hz), '
+                    f'Yaw={spiking_summary["yaw_col10_mae_mean"]:.3f}±{spiking_summary["yaw_col10_mae_std"]:.3f} deg/s '
+                    f'({spiking_summary["yaw_mean_exc_hz"]:.1f} Hz)',
+                    flush=True,
+                )
 
         # Primary 7-group metrics
         group_rows = score_predictions(vz_primary, omega_primary, vz_gt, omega_gt, compute_ms, model_tag)
@@ -832,7 +923,7 @@ def run_kitti_bio_evaluation(
         mstd4107_row = load_mstd4107_baseline_row() if seq.name == 'kitti_09' else None
         if mstd4107_row is not None:
             base_rows.append(mstd4107_row)
-        version_label = 'Bio-Vision B8' if is_b8 else 'Bio-Vision B7'
+        version_label = 'Bio-Vision B8.2 (All-Spiking)' if is_b82 else ('Bio-Vision B8' if is_b8 else 'Bio-Vision B7')
         lines = [
             f'# {seq.name.upper()} 纯类脑模型（{version_label}）测试报告 ({mode})',
             '',
@@ -945,7 +1036,7 @@ def build_cli() -> argparse.ArgumentParser:
     p.add_argument('--out-dir', type=Path, default=None, help='Optional explicit output directory')
     p.add_argument('--mode', choices=('smoke', 'full'), default='full', help='smoke (first 61 centers) or full (all 1,589)')
     p.add_argument('--smoke-frames', type=int, default=61, help='Number of centers in smoke mode')
-    p.add_argument('--frontend', choices=('reichardt_b8', 'hermite_b7'), default='reichardt_b8', help='V1->MT frontend pathway')
+    p.add_argument('--frontend', choices=('spiking_b82', 'reichardt_b8', 'hermite_b7'), default='spiking_b82', help='V1->MT frontend pathway (spiking_b82 = unified strictly causal exact-Heeger all-spiking)')
     p.add_argument('--rf-mode', choices=('cross5', 'point1', 'box9'), default='cross5', help='Spatial RF footprint for reichardt_b8')
     p.add_argument('--mstd-top-k', type=int, default=16, help='Top-K active MT neurons per site in depth-modulated MSTd')
     p.add_argument('--outer-u-max', type=float, default=16.0, help='[reichardt_b8] Outer horizontal MT speed range (px/frame)')

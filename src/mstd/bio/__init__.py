@@ -45,6 +45,12 @@ from .reichardt_mt import (
     build_halfpx_velocity_lattice,
     build_v1_gabor_bank,
 )
+from .spiking_cortex_b82 import (
+    SpikingCortexB82Config,
+    UnifiedSpikingCortexB82,
+    lif_minicolumn_layer,
+    spike_population_expectation,
+)
 
 __all__ = [
     'MTConfig',
@@ -73,4 +79,8 @@ __all__ = [
     'ReichardtV1ToMT',
     'build_v1_gabor_bank',
     'build_halfpx_velocity_lattice',
+    'SpikingCortexB82Config',
+    'UnifiedSpikingCortexB82',
+    'lif_minicolumn_layer',
+    'spike_population_expectation',
 ]

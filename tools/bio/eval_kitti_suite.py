@@ -161,7 +161,9 @@ def run_kitti_suite(
             vz_bias=float(sm['vz_bias']),
             vz_ratio_p50=vz_ratio,
             vz_corr=vz_r,
-            vz_leaky_mae=float(sm['variants']['pass2_recurrent_leaky']['vz_mae']),
+            vz_leaky_mae=float(
+            sm['variants'].get('pass2_recurrent_leaky', sm['variants'].get('spiking_v1_mt_rate_mstd', {'vz_mae': sm['vz_mae']}))['vz_mae']
+        ),
             omega_mae=float(sm['omega_mae']),
             omega_p95=float(sm['omega_p95']),
             omega_bias=float(sm['omega_bias']),
@@ -264,7 +266,7 @@ def build_cli() -> argparse.ArgumentParser:
     p.add_argument('--exports-dir', type=Path, default=DEFAULT_EXPORTS_DIR, help='Directory containing Metric3D depth exports')
     p.add_argument('--out-root', type=Path, default=None, help='Optional output root directory')
     p.add_argument('--mode', choices=('smoke', 'full'), default='full')
-    p.add_argument('--frontend', choices=('reichardt_b8', 'hermite_b7'), default='reichardt_b8')
+    p.add_argument('--frontend', choices=('spiking_b82', 'reichardt_b8', 'hermite_b7'), default='spiking_b82')
     p.add_argument('--rf-mode', choices=('cross5', 'point1', 'box9'), default='cross5')
     p.add_argument('--mstd-top-k', type=int, default=16)
     p.add_argument('--outer-u-max', type=float, default=16.0)
